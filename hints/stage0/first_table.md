@@ -8,4 +8,11 @@ Add `count(*) AS bookings` to the SELECT list, and `GROUP BY state` after `FROM`
 
 ## Hint 3
 
-The query is `SELECT state, count(*) AS bookings FROM app.bookings GROUP BY state;` under the `CREATE OR REPLACE TABLE` line that is already there.
+Under the `CREATE OR REPLACE TABLE` line that is already there, the query is:
+
+```sql
+SELECT state,
+       count(*) AS bookings
+FROM app.bookings
+GROUP BY state;
+```

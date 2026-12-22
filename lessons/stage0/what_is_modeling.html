@@ -12,33 +12,105 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </head>
 <body>
 <h1>What is dimensional modeling?</h1>
-<p>A homestay app saves each booking as one small row. That is good for the app. It is slow and easy to get wrong when somebody asks a question about all bookings.</p>
+<p>A homestay app saves each booking as one small row. That is good for the app. It is slow to work with and easy to get wrong when somebody asks a question about all bookings.</p>
+<h2>The app database is built for the app</h2>
+<p>A guest books a home. The app inserts one row into <code>bookings</code>. The insert is small and fast.</p>
+<p>The facts about that booking live in several tables: <code>bookings</code>, <code>users</code>, <code>listings</code>, <code>cities</code> and <code>countries</code>. Each fact is stored once. When a host renames a home, the app changes one row.</p>
+<h2>A question needs the opposite</h2>
+<p>Somebody asks: &ldquo;What is the revenue per city?&rdquo; The database must read every booking. It must join four tables: <code>bookings</code>, <code>listings</code>, <code>cities</code> and <code>countries</code>. It does this every time, for every person who asks. Each person writes the joins again.</p>
+<h2>A dimensional model</h2>
 <p>A <strong>dimensional model</strong> is a copy of the same data, arranged so that questions are short to write and hard to get wrong. The method comes from Ralph Kimball.</p>
+<p>It has two kinds of table:</p>
+<ul>
+<li>A <strong>fact table</strong> says what happened, with numbers. For example, one row per booking.</li>
+<li>A <strong>dimension</strong> says who, what, where or when. For example, one row per guest.</li>
+</ul>
 <p><img alt="On the left, booking 44 is spread over the app tables bookings, users, listings, cities and countries. On the right, the same booking is one row of fct_bookings, joined to dim_guest, dim_listing_history and dim_date." src="../../images/stage0/what_is_modeling/01_app_to_star.png" /></p>
-<h2>One booking in the app tables</h2>
-<p>Here is booking 44:</p>
-<pre><code class="language-sql">SELECT id, user_id, listing_id, nights, amount_vnd
+<h2>What you will build</h2>
+<p>The picture on the right is a <strong>star schema</strong>: one fact table in the middle and its dimensions around it.</p>
+<ul>
+<li><code>fct_bookings</code>: one row per booking.</li>
+<li><code>dim_guest</code>: one row per guest.</li>
+<li><code>dim_listing_history</code>: one row per version of a listing, so old prices are not lost.</li>
+<li><code>dim_date</code>: one row per calendar day.</li>
+</ul>
+<p>You do not build it in one step. You start with simpler tables and improve them stage by stage.</p>
+<h2>Where modeling sits</h2>
+<p>The data moves in this order:</p>
+<ol>
+<li><strong>App database.</strong> The app writes bookings here.</li>
+<li><strong>Ingestion.</strong> A job copies the app tables to a place made for analysis.</li>
+<li><strong>The model.</strong> SQL turns the copy into fact tables and dimensions. This is what you do in this course.</li>
+<li><strong>Dashboards.</strong> People read numbers from the model.</li>
+</ol>
+<p>In this course, step 2 is already done. The copy is in CSV files, and you read it from the schema <code>app</code>.</p>
+<h2>Worked example: booking 44</h2>
+<p>Booking 44 was made on 2020-01-04, a Saturday. Here it is in the app:</p>
+<pre><code class="language-sql">SELECT id, user_id, listing_id, created_at, nights, amount_vnd
 FROM app.bookings
 WHERE id = 44;
 </code></pre>
-<pre><code>┌───────┬─────────┬────────────┬────────┬────────────┐
-│  id   │ user_id │ listing_id │ nights │ amount_vnd │
-│ int32 │  int32  │   int32    │ int32  │   int64    │
-├───────┼─────────┼────────────┼────────┼────────────┤
-│    44 │       5 │          2 │      1 │    1500000 │
-└───────┴─────────┴────────────┴────────┴────────────┘
+<pre><code>┌───────┬─────────┬────────────┬─────────────────────┬────────┬────────────┐
+│  id   │ user_id │ listing_id │     created_at      │ nights │ amount_vnd │
+│ int32 │  int32  │   int32    │      timestamp      │ int32  │   int64    │
+├───────┼─────────┼────────────┼─────────────────────┼────────┼────────────┤
+│    44 │       5 │          2 │ 2020-01-04 10:30:00 │      1 │    1500000 │
+└───────┴─────────┴────────────┴─────────────────────┴────────┴────────────┘
 </code></pre>
-<p>The row holds ids, not names. To say &ldquo;a guest from Singapore booked a home in Hanoi&rdquo;, you must look up the user, the listing, the city and the country.</p>
-<h2>Facts and dimensions</h2>
-<p>A dimensional model has two kinds of table:</p>
-<ul>
-<li>A <strong>fact table</strong> says what happened, with numbers. One row per booking, for example.</li>
-<li>A <strong>dimension</strong> says who, what, where or when. One row per guest, for example.</li>
-</ul>
+<p>The row holds ids, not names. You want to say &ldquo;a guest from Singapore booked a home in Hanoi&rdquo;. Start with the user:</p>
+<pre><code class="language-sql">SELECT id, full_name, country_code
+FROM app.users
+WHERE id = 5;
+</code></pre>
+<pre><code>┌───────┬───────────┬──────────────┐
+│  id   │ full_name │ country_code │
+│ int32 │  varchar  │   varchar    │
+├───────┼───────────┼──────────────┤
+│     5 │ Jia Koh   │ SG           │
+└───────┴───────────┴──────────────┘
+</code></pre>
+<p><code>SG</code> is a code. Look up the country:</p>
+<pre><code class="language-sql">SELECT country_code, country_name
+FROM app.countries
+WHERE country_code = 'SG';
+</code></pre>
+<pre><code>┌──────────────┬──────────────┐
+│ country_code │ country_name │
+│   varchar    │   varchar    │
+├──────────────┼──────────────┤
+│ SG           │ Singapore    │
+└──────────────┴──────────────┘
+</code></pre>
+<p>Now the home. Look up listing 2:</p>
+<pre><code class="language-sql">SELECT id, title, city_id
+FROM app.listings
+WHERE id = 2;
+</code></pre>
+<pre><code>┌───────┬──────────────────┬─────────┐
+│  id   │      title       │ city_id │
+│ int32 │     varchar      │  int32  │
+├───────┼──────────────────┼─────────┤
+│     2 │ Lake View Studio │       1 │
+└───────┴──────────────────┴─────────┘
+</code></pre>
+<p>Then city 1:</p>
+<pre><code class="language-sql">SELECT id, city_name, country_code
+FROM app.cities
+WHERE id = 1;
+</code></pre>
+<pre><code>┌───────┬───────────┬──────────────┐
+│  id   │ city_name │ country_code │
+│ int32 │  varchar  │   varchar    │
+├───────┼───────────┼──────────────┤
+│     1 │ Hanoi     │ VN           │
+└───────┴───────────┴──────────────┘
+</code></pre>
+<p>Four lookups after the booking row, for one sentence about one booking. In the model, <code>dim_guest</code> already holds the country name and the listing dimension already holds the city name.</p>
 <h2>Common mistakes</h2>
 <ul>
 <li><strong>Asking the app tables every time.</strong> Each person writes the same joins again, and each person can get them wrong.</li>
 <li><strong>Thinking the model replaces the app database.</strong> It is a copy. The app keeps its own tables.</li>
+<li><strong>Putting names in the fact table and nothing else.</strong> The fact table holds what happened. The descriptions live in the dimensions.</li>
 </ul>
 <p>Press <code>n</code> to move on.</p>
 </body>

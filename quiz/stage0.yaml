@@ -1,0 +1,111 @@
+topic: stage0_setup
+questions:
+  - id: stage0_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What is an app database built to do well?"
+    options:
+      a: "Add and change one record at a time, many times a day"
+      b: "Read every row of history to answer one broad question about the business"
+      c: "Keep a copy of each name next to each row that uses it"
+      d: "Draw dashboards for the people who run the company"
+    answer: a
+    explanation: |
+      An app makes many small writes, such as one insert for one booking. It stores each fact once.
+    related_item: what_is_modeling
+
+  - id: stage0_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What is a dimensional model built to do well?"
+    options:
+      a: "Save a new booking faster than the app database does it today"
+      b: "Read many rows to answer a business question, with short SQL"
+      c: "Replace the app database, so the company only runs one of them"
+      d: "Store the data in the smallest space"
+    answer: b
+    explanation: |
+      It is a copy of the data, arranged so that questions are short to write and hard to get wrong. The app keeps its own tables.
+    related_item: what_is_modeling
+
+  - id: stage0_03
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Which of these belongs in a fact table?"
+    options:
+      a: "The name of each city where the company has homes"
+      b: "The home country of each user account"
+      c: "Each booking, with its nights and amount"
+      d: "Each calendar day and its weekday name"
+    answer: c
+    explanation: |
+      A fact says what happened, with numbers. Cities, countries and days describe where, who and when. Those are dimensions.
+    related_item: what_is_modeling
+
+  - id: stage0_04
+    difficulty: easy
+    type: multiple_choice
+    prompt: "You build a table named `city_revenue` in an exercise. Where are the source tables, and where does your table go?"
+    options:
+      a: "Sources are in the default schema, and yours goes in `app`"
+      b: "Both are in the schema `app`, so yours needs the prefix too"
+      c: "Sources are only in CSV files, and yours goes in `app`"
+      d: "Sources are in `app`, and yours needs no schema prefix"
+    answer: d
+    explanation: |
+      The source tables are in the schema `app`, such as `app.bookings`. Your tables go in the default schema, so you write only the name.
+    related_item: meet_the_data
+
+  - id: stage0_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A table `t` exists with 400 rows. You run `CREATE OR REPLACE TABLE t AS SELECT 1 AS x;`. What does `t` hold now?"
+    options:
+      a: "One row with the column `x`"
+      b: "The 400 old rows and one new row"
+      c: "The 400 old rows, because `t` exists"
+      d: "Nothing, because the command fails"
+    answer: a
+    explanation: |
+      `OR REPLACE` drops the old table and makes a new one from the query. You can run your file as often as you like.
+    related_item: first_table
+
+  - id: stage0_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "What happens to your file when you press `v`?"
+    options:
+      a: "It runs in the file that `play.py` made, with your shell changes"
+      b: "It runs in a new database, after the app tables are loaded"
+      c: "It runs in the database that the last exercise left behind"
+      d: "Its text is compared with the solution file, line by line"
+    answer: b
+    explanation: |
+      Every check starts with a new database in memory. It loads the app tables, runs your file and checks the tables. Your SQL text is not compared.
+    related_item: meet_the_data
+
+  - id: stage0_07
+    difficulty: medium
+    type: true_false
+    prompt: "A wrong table that you built in an earlier stage can make a later exercise fail."
+    options:
+      a: "True"
+      b: "False"
+    answer: b
+    explanation: |
+      A later check runs the course's own solutions for the earlier tables it needs, not your files.
+    related_item: meet_the_data
+
+  - id: stage0_08
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Which date counts as today in every exercise?"
+    options:
+      a: "The date on your computer"
+      b: "2020-01-04"
+      c: "2020-06-30"
+      d: "2019-11-05"
+    answer: c
+    explanation: |
+      The copy of the data was taken at the end of 2020-06-30. The course never uses the clock of your computer, so results stay the same.
+    related_item: meet_the_data
