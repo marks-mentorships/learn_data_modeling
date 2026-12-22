@@ -4,7 +4,7 @@
 rect(60,60,880,800);
 text('play.py',500,140,56);
 text('a file you can look around in',500,205,44);
-person(250,780,{s:0.62,pose:'point',look:1,to:[520,430],mood:'happy'});
+person(250,780,{s:0.62,pose:'point',look:1,to:[440,430],mood:'happy'});
 rect(440,320,450,170,{fill:'#fff',fillStyle:'solid'});
 text('you type SQL',665,385,42);
 text('FROM app.bookings;',665,450,36,'middle',GREY);

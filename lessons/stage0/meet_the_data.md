@@ -84,32 +84,24 @@ List the tables. The order of the boxes depends on how wide your terminal is.
 │                        ││                           ││                      ││        6 rows        │
 │        80 rows         ││          40 rows          ││       563 rows       │└──────────────────────┘
 └────────────────────────┘└───────────────────────────┘└──────────────────────┘
-┌───────────────────────┐┌──────────────────────┐┌────────────────────┐┌───────────────────┐┌──────────────────────┐
-│    booking_events     ││       reviews        ││   listing_hosts    ││       hosts       ││      amenities       │
-│                       ││                      ││                    ││                   ││                      │
-│ id          integer   ││ id         integer   ││ listing_id integer ││ id        integer ││ id           integer │
-│ booking_id  integer   ││ booking_id integer   ││ host_id    integer ││ host_name varchar ││ amenity_name varchar │
-│ event       varchar   ││ rating     integer   ││ share_pct  integer ││ joined_on date    ││                      │
-│ happened_at timestamp ││ created_at timestamp ││                    ││                   ││        6 rows        │
-│                       ││                      ││      30 rows       ││      10 rows      │└──────────────────────┘
-│       1428 rows       ││       181 rows       │└────────────────────┘└───────────────────┘
-└───────────────────────┘└──────────────────────┘
-┌────────────────────┐┌──────────────────────┐
-│ listing_amenities  ││      countries       │
-│                    ││                      │
-│ listing_id integer ││ country_code varchar │
-│ amenity_id integer ││ country_name varchar │
-│                    ││                      │
-│      79 rows       ││        5 rows        │
-└────────────────────┘└──────────────────────┘
- ────────────────────────────────────────────────────── main ──────────────────────────────────────────────────────
-┌───────────────────┐
-│ bookings_by_state │
-│                   │
-│ state     varchar │
-│                   │
-│     400 rows      │
-└───────────────────┘
+┌──────────────────────┐┌───────────────────────┐┌───────────────────┐┌────────────────────┐┌──────────────────────┐
+│       reviews        ││    booking_events     ││       hosts       ││   listing_hosts    ││      countries       │
+│                      ││                       ││                   ││                    ││                      │
+│ id         integer   ││ id          integer   ││ id        integer ││ listing_id integer ││ country_code varchar │
+│ booking_id integer   ││ booking_id  integer   ││ host_name varchar ││ host_id    integer ││ country_name varchar │
+│ rating     integer   ││ event       varchar   ││ joined_on date    ││ share_pct  integer ││                      │
+│ created_at timestamp ││ happened_at timestamp ││                   ││                    ││        5 rows        │
+│                      ││                       ││      10 rows      ││      30 rows       │└──────────────────────┘
+│       181 rows       ││       1428 rows       │└───────────────────┘└────────────────────┘
+└──────────────────────┘└───────────────────────┘
+┌──────────────────────┐┌────────────────────┐
+│      amenities       ││ listing_amenities  │
+│                      ││                    │
+│ id           integer ││ listing_id integer │
+│ amenity_name varchar ││ amenity_id integer │
+│                      ││                    │
+│        6 rows        ││      79 rows       │
+└──────────────────────┘└────────────────────┘
 ```
 
 Look at a few rows:

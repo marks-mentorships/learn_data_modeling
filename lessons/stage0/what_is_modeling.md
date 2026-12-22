@@ -10,7 +10,7 @@ The facts about that booking live in several tables: `bookings`, `users`, `listi
 
 ## A question needs the opposite
 
-Somebody asks: "What is the revenue per city?" The database must read every booking. It must join four tables: `bookings`, `listings`, `cities` and `countries`. It does this every time, for every person who asks. Each person writes the joins again.
+Somebody asks: "What is the revenue per city, with the country name?" The database must read every booking. It must join four tables: `bookings`, `listings`, `cities` and `countries`. It does this every time, for every person who asks. Each person writes the joins again.
 
 ## A dimensional model
 
@@ -138,6 +138,5 @@ Four lookups after the booking row, for one sentence about one booking. In the m
 
 - **Asking the app tables every time.** Each person writes the same joins again, and each person can get them wrong.
 - **Thinking the model replaces the app database.** It is a copy. The app keeps its own tables.
-- **Putting names in the fact table and nothing else.** The fact table holds what happened. The descriptions live in the dimensions.
 
 Press `n` to move on.

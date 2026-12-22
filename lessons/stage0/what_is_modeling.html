@@ -17,7 +17,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p>A guest books a home. The app inserts one row into <code>bookings</code>. The insert is small and fast.</p>
 <p>The facts about that booking live in several tables: <code>bookings</code>, <code>users</code>, <code>listings</code>, <code>cities</code> and <code>countries</code>. Each fact is stored once. When a host renames a home, the app changes one row.</p>
 <h2>A question needs the opposite</h2>
-<p>Somebody asks: &ldquo;What is the revenue per city?&rdquo; The database must read every booking. It must join four tables: <code>bookings</code>, <code>listings</code>, <code>cities</code> and <code>countries</code>. It does this every time, for every person who asks. Each person writes the joins again.</p>
+<p>Somebody asks: &ldquo;What is the revenue per city, with the country name?&rdquo; The database must read every booking. It must join four tables: <code>bookings</code>, <code>listings</code>, <code>cities</code> and <code>countries</code>. It does this every time, for every person who asks. Each person writes the joins again.</p>
 <h2>A dimensional model</h2>
 <p>A <strong>dimensional model</strong> is a copy of the same data, arranged so that questions are short to write and hard to get wrong. The method comes from Ralph Kimball.</p>
 <p>It has two kinds of table:</p>
@@ -110,7 +110,6 @@ WHERE id = 1;
 <ul>
 <li><strong>Asking the app tables every time.</strong> Each person writes the same joins again, and each person can get them wrong.</li>
 <li><strong>Thinking the model replaces the app database.</strong> It is a copy. The app keeps its own tables.</li>
-<li><strong>Putting names in the fact table and nothing else.</strong> The fact table holds what happened. The descriptions live in the dimensions.</li>
 </ul>
 <p>Press <code>n</code> to move on.</p>
 </body>
