@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Facts and dimensions</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Facts and dimensions</h1>
+<p>A dimensional model sorts your data into two kinds of table. To do that, you give every column a role.</p>
+<h2>A fact table records events</h2>
+<p>A <strong>fact table</strong> holds things that happened: one booking, or one payment. You say its grain as &ldquo;one row per booking&rdquo;.</p>
+<p>It has many rows. Its columns are mostly keys and numbers.</p>
+<h2>A dimension table describes things</h2>
+<p>A <strong>dimension</strong> describes who, what, where or when: guests, listings, dates. One row per listing, for example.</p>
+<p>It has fewer rows than a fact table. It holds the text you filter and group by. In larger models a dimension also has more columns than the fact. This course&rsquo;s star is small, so you will not see that difference yet.</p>
+<h2>Three roles for a column</h2>
+<ul>
+<li>A <strong>measure</strong> is a number about the event that you add up, such as <code>amount_vnd</code>.</li>
+<li>A <strong>key</strong> points at a row in another table, such as <code>listing_id</code>.</li>
+<li>An <strong>attribute</strong> describes something. You use it in <code>GROUP BY</code> or in <code>WHERE</code>, such as <code>room_type</code>.</li>
+</ul>
+<h2>The question test</h2>
+<p>Take the question &ldquo;What is the revenue <strong>by</strong> city <strong>for</strong> entire homes?&rdquo;</p>
+<ul>
+<li>&ldquo;Revenue&rdquo; is the thing you sum. It is the measure.</li>
+<li>The words after &ldquo;by&rdquo; and &ldquo;for&rdquo; are attributes. &ldquo;City&rdquo; goes after <code>GROUP BY</code>. &ldquo;Entire homes&rdquo; goes in <code>WHERE</code>.</li>
+</ul>
+<p><img alt="The question &quot;revenue by city for entire homes&quot;. An arrow leads from &quot;revenue&quot; to amount_vnd in the fact table fct_bookings. Arrows lead from &quot;city&quot; and &quot;entire homes&quot; to city_name and room_type in the dimension dim_listing." src="../../images/stage2/facts_and_dimensions/01_question_to_columns.png" /></p>
+<p>In a star, the question becomes this query. <code>fct_bookings</code> and <code>dim_listing</code> are tables that you build in this stage.</p>
+<pre><code class="language-sql">SELECT l.city_name,
+       sum(f.amount_vnd) AS revenue_vnd
+FROM fct_bookings f
+JOIN dim_listing l USING (listing_id)
+WHERE f.state = 'checked_out'
+  AND l.room_type = 'entire home'
+GROUP BY l.city_name
+ORDER BY revenue_vnd DESC;
+</code></pre>
+<pre><code>┌──────────────────┬─────────────┐
+│    city_name     │ revenue_vnd │
+│     varchar      │   int128    │
+├──────────────────┼─────────────┤
+│ Hanoi            │   189700000 │
+│ Hoi An           │   159300000 │
+│ Da Nang          │   144550000 │
+│ Da Lat           │    34400000 │
+│ Ho Chi Minh City │    11250000 │
+│ Singapore        │     5400000 │
+└──────────────────┴─────────────┘
+</code></pre>
+<p>Revenue here counts finished stays only, so the query also filters on <code>state</code>.</p>
+<h2>A number can be an attribute</h2>
+<p><code>listings.nightly_price_vnd</code> is a number, but it describes the listing. It is not something that happened.</p>
+<pre><code class="language-sql">SELECT sum(nightly_price_vnd) AS total_of_prices
+FROM app.listings;
+</code></pre>
+<pre><code>┌─────────────────┐
+│ total_of_prices │
+│     int128      │
+├─────────────────┤
+│        28150000 │
+└─────────────────┘
+</code></pre>
+<p>The query runs, but the result means nothing. Nobody earned or paid 28,150,000 dong. You filter or group by a price. You do not add prices up over listings.</p>
+<h2>A key with no dimension</h2>
+<p>The booking id stays in the fact table. There is nothing more to say about a booking id, so it gets no dimension of its own. This is a <strong>degenerate dimension</strong>.</p>
+<h2>Worked example: the columns of app.bookings</h2>
+<p>Here are two real rows:</p>
+<pre><code class="language-sql">SELECT id, user_id, listing_id, nights, adults, platform, state, amount_vnd
+FROM app.bookings
+WHERE id IN (43, 44)
+ORDER BY id;
+</code></pre>
+<pre><code>┌───────┬─────────┬────────────┬────────┬────────┬──────────┬─────────────┬────────────┐
+│  id   │ user_id │ listing_id │ nights │ adults │ platform │    state    │ amount_vnd │
+│ int32 │  int32  │   int32    │ int32  │ int32  │ varchar  │   varchar   │   int64    │
+├───────┼─────────┼────────────┼────────┼────────┼──────────┼─────────────┼────────────┤
+│    43 │      12 │          8 │      5 │      2 │ web      │ checked_out │    3000000 │
+│    44 │       5 │          2 │      1 │      2 │ web      │ checked_out │    1500000 │
+└───────┴─────────┴────────────┴────────┴────────┴──────────┴─────────────┴────────────┘
+</code></pre>
+<p>All 12 columns of the table, sorted into roles:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Role</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>key</td>
+<td>It identifies the booking. It is a degenerate dimension</td>
+</tr>
+<tr>
+<td><code>user_id</code></td>
+<td>key</td>
+<td>Points at a guest</td>
+</tr>
+<tr>
+<td><code>listing_id</code></td>
+<td>key</td>
+<td>Points at a listing</td>
+</tr>
+<tr>
+<td><code>created_at</code></td>
+<td>key</td>
+<td>Its day points at a date. Stage 3 builds the date dimension</td>
+</tr>
+<tr>
+<td><code>check_in</code></td>
+<td>key</td>
+<td>Also points at a date</td>
+</tr>
+<tr>
+<td><code>nights</code></td>
+<td>measure</td>
+<td>You can total the nights</td>
+</tr>
+<tr>
+<td><code>adults</code></td>
+<td>measure</td>
+<td>You can total the guests</td>
+</tr>
+<tr>
+<td><code>children</code></td>
+<td>measure</td>
+<td>Same as <code>adults</code></td>
+</tr>
+<tr>
+<td><code>babies</code></td>
+<td>measure</td>
+<td>Same as <code>adults</code></td>
+</tr>
+<tr>
+<td><code>amount_vnd</code></td>
+<td>measure</td>
+<td>You can total the money</td>
+</tr>
+<tr>
+<td><code>platform</code></td>
+<td>attribute</td>
+<td>You group by it. It stays on the fact table</td>
+</tr>
+<tr>
+<td><code>state</code></td>
+<td>attribute</td>
+<td>You filter on it. It stays on the fact table</td>
+</tr>
+</tbody>
+</table>
+<p>Most attributes live in dimensions. <code>platform</code> and <code>state</code> describe the booking itself, and each is one short word, so they stay on the fact row.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Calling every number a measure.</strong> A price list, a year or a postcode is a number that you do not add up.</li>
+<li><strong>Calling an id a measure.</strong> The sum of <code>user_id</code> means nothing.</li>
+<li><strong>Building a dimension for the booking id.</strong> It would hold one column that the fact already has.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

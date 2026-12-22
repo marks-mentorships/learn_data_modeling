@@ -1,0 +1,113 @@
+topic: stage2
+questions:
+  - id: stage2_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A homestay model has four tables. Which one is a fact table?"
+    options:
+      a: "One row per payment"
+      b: "One row per guest account"
+      c: "One row per listing"
+      d: "One row per calendar day"
+    answer: a
+    explanation: |
+      A payment is something that happened, with an amount. Guests, listings and days describe who, what and when, so they are dimensions.
+    related_item: facts_and_dimensions
+
+  - id: stage2_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "In a star with one row per booking, what is `adults`?"
+    options:
+      a: "An attribute of the guest account"
+      b: "A measure of the booking"
+      c: "A key to a table of adults"
+      d: "A degenerate dimension"
+    answer: b
+    explanation: |
+      `adults` is a number about this booking, and you can add it up over many bookings. It can differ between two bookings of the same guest, so it does not describe the account.
+    related_item: classify_columns
+
+  - id: stage2_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "`nightly_price_vnd` of a listing is a number. Why is it an attribute and not a measure?"
+    options:
+      a: "It is stored as a whole number of dong"
+      b: "It changes from time to time"
+      c: "It describes the listing"
+      d: "It is in dong, and money is not a measure"
+    answer: c
+    explanation: |
+      A price is part of the description of a listing. You filter or group by it, and a sum of prices over listings means nothing. `amount_vnd`, the money of one booking, is money and is a measure. A column can change over time and be either.
+    related_item: classify_columns
+
+  - id: stage2_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "What is different in a snowflake schema, compared with a star schema?"
+    options:
+      a: "It has no fact table, only dimension tables"
+      b: "It can run only on the Snowflake product"
+      c: "It has several facts and no dimensions"
+      d: "Dimensions stay split into chains"
+    answer: d
+    explanation: |
+      A snowflake keeps chains such as listing, city, country as separate tables. A star flattens them into one dimension, so there are fewer joins. The name is about the shape, not the product.
+    related_item: star_schema
+
+  - id: stage2_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "`fct_bookings` has 400 rows. You join `dim_listing` on `listing_id`. Every booking has its listing, and `dim_listing` has one row per listing. How many rows come back?"
+    options:
+      a: "400"
+      b: "24, one for each listing"
+      c: "424, the two tables added"
+      d: "9,600, every row times every listing"
+    answer: a
+    explanation: |
+      Each booking matches exactly one listing, so the join keeps the number of rows and the total amount. A different count means the dimension repeats a key or misses one.
+    related_item: star_question
+
+  - id: stage2_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A booking has a `user_id` whose account was deleted. What does an inner join from bookings to users do with it?"
+    options:
+      a: "It keeps the row, with NULL for the name"
+      b: "It drops the booking from the result"
+      c: "It stops with an error"
+      d: "It joins the row to another user"
+    answer: b
+    explanation: |
+      An inner join keeps only rows with a match on both sides. The booking disappears without an error, and its money leaves the total. A left join would keep it with a NULL name.
+    related_item: fct_bookings
+
+  - id: stage2_07
+    difficulty: easy
+    type: multiple_choice
+    prompt: "Why does `dim_guest` include people who never booked?"
+    options:
+      a: "So the fact table gets more rows"
+      b: "Because DuckDB requires it"
+      c: "It lists every member of the group"
+      d: "Because every guest must have a revenue"
+    answer: c
+    explanation: |
+      A dimension describes all its members, whether or not anything happened to them. If you build it from bookings, the people who never booked are gone and no report can find them.
+    related_item: dim_guest
+
+  - id: stage2_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "What is a degenerate dimension?"
+    options:
+      a: "A dimension table that has no rows"
+      b: "A dimension that lost its history"
+      c: "A measure that you cannot add up"
+      d: "An id in the fact with no table"
+    answer: d
+    explanation: |
+      `booking_id` is the example. It identifies the event, but there is nothing else to say about it, so no dimension table is built for it.
+    related_item: facts_and_dimensions
