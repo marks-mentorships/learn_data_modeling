@@ -94,7 +94,7 @@ USING new_rooms ON new_rooms.room_id = dim_room.room_id
 WHEN MATCHED THEN UPDATE SET price_vnd = new_rooms.price_vnd
 WHEN NOT MATCHED THEN INSERT;
 </code></pre>
-<p>It gives the same three rows. The bare <code>INSERT</code> here takes every column of <code>new_rooms</code>, so both tables need the same columns.</p>
+<p>It gives the same three rows. The bare <code>INSERT</code> here takes every column of <code>new_rooms</code>, so both tables need the same columns in the same order.</p>
 <h2>Common mistakes</h2>
 <ul>
 <li><strong>Rebuilding the dimension from the export.</strong> A row that left the export is lost, and old bookings still point at it.</li>

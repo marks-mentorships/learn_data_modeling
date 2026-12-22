@@ -17,7 +17,7 @@ text('9999-12-31',1850,620,40,'end');
 line(640,340,640,770,{strokeWidth:1.6}); line(1200,520,1200,770,{strokeWidth:1.6});
 line(80,790,1920,790);
 [[120,'2019-10-26'],[640,'2020-02-01'],[1200,'2020-05-20']].forEach(([x,d])=>{line(x,775,x,805);text(d,x,860,42);});
-arrow([[470,540],[540,530],[615,502]],{stroke:BLUE});
+arrow([[505,526],[560,520],[615,502]],{stroke:BLUE});
 text('2020-02-01 belongs',310,540,40,'middle',BLUE);text('to 700,000 only',310,590,40,'middle',BLUE);
 text('filled dot: included    open dot: not included',120,940,40,'start');
 signature();

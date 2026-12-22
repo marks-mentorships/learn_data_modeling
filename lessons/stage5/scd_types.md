@@ -118,7 +118,7 @@ WHEN MATCHED THEN UPDATE SET price_vnd = new_rooms.price_vnd
 WHEN NOT MATCHED THEN INSERT;
 ```
 
-It gives the same three rows. The bare `INSERT` here takes every column of `new_rooms`, so both tables need the same columns.
+It gives the same three rows. The bare `INSERT` here takes every column of `new_rooms`, so both tables need the same columns in the same order.
 
 ## Common mistakes
 

@@ -29,7 +29,7 @@ ORDER BY valid_from;
 └─────────────┴────────────┴──────────────┴───────────────────┴────────────┴────────────┴────────────┘
 ```
 
-![A timeline for listing 8 with three bars: 600,000 private room from 2019-10-26, 700,000 entire home from 2020-02-01, and 900,000 entire home from 2020-05-20 with an arrow to 9999-12-31. Each bar has a filled dot at its start and an open dot at its end.](../../images/stage5/scd_type2/01_listing_8_timeline.png)
+![A timeline for listing 8 with three bars: 600,000 private room from 2019-10-26, 700,000 entire home from 2020-02-01, and 900,000 entire home from 2020-05-20 with an arrow to 9999-12-31. Each bar has a filled dot at its start. The first two bars have an open dot at their end, and the last one ends in an arrow.](../../images/stage5/scd_type2/01_listing_8_timeline.png)
 
 ## Half-open ranges
 
