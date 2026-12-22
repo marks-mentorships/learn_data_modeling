@@ -92,7 +92,7 @@ WHERE EXISTS (
 
 Sometimes the money must be shared. Then give each bridge row a **weight**: the part that belongs to that row. The weights of one listing must add up to 1. `sum(amount_vnd * weight)` then adds up to the total.
 
-![Listing 14 in the middle of three hosts. An example amount of 1,000,000 VND is split: Quang Bui weight 0.5 gets 500,000, Nga Ho 0.3 gets 300,000, Duc Mai 0.2 gets 200,000.](../../images/stage8/bridge_tables/01_shared_listing.png)
+![Listing 14 on the left, connected to three hosts on the right. An example amount of 1,000,000 VND is split: Quang Bui weight 0.5 gets 500,000, Nga Ho 0.3 gets 300,000, Duc Mai 0.2 gets 200,000.](../../images/stage8/bridge_tables/01_shared_listing.png)
 
 Here are the hosts of listing 14. `share_pct` is a percentage.
 

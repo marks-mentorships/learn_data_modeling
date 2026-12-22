@@ -20,7 +20,7 @@ A **bus matrix** is a table with business processes as rows and dimensions as co
 
 `app.payments` and `app.reviews` hold a `booking_id`, not a guest or a listing. A fact built on them takes both from the booking.
 
-Read the matrix by column. Two processes can be compared by anything that both have a mark under. Bookings and tickets can be compared by date, by guest and by listing. The city is an attribute of the listing, so they can be compared by city too.
+Read the matrix by column. Two processes can be compared by anything that both have a mark under. Bookings and tickets can be compared by date, by guest and by listing. The city is an attribute of the listing, so they can be compared by city too. `via booking` counts too, once the fact has taken the key from its booking.
 
 ## Drill across
 
