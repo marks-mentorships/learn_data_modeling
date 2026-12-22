@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Bridge tables</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Bridge tables</h1>
+<p>So far each booking points at exactly one row of each dimension. Some relationships are not like that.</p>
+<h2>The problem</h2>
+<p>A listing has several amenities. An amenity belongs to many listings. This is a <strong>many-to-many</strong> relationship. One column in the listing dimension cannot hold it.</p>
+<p>The same happens with hosts: some listings have two or three hosts who share the income.</p>
+<h2>The bridge</h2>
+<p>A <strong>bridge</strong> is a table with one row per pair. <code>app.listing_amenities</code> has one row per listing and amenity, <code>listing_id, amenity_id</code>. It sits between the listing and the list of amenity names.</p>
+<p>The fact holds <code>listing_key</code>, which points at one version of a listing. The bridge holds <code>listing_id</code>. So you join the fact to <code>dim_listing_history</code> first, and then use its <code>listing_id</code> to reach the bridge.</p>
+<h2>It fans out, on purpose</h2>
+<p>Booking 118 is a stay at listing 14, which has four amenities.</p>
+<pre><code class="language-sql">SELECT f.booking_id, a.amenity_name, f.amount_vnd
+FROM fct_bookings f
+JOIN dim_listing_history h   ON h.listing_key = f.listing_key
+JOIN app.listing_amenities x ON x.listing_id = h.listing_id
+JOIN app.amenities a         ON a.id = x.amenity_id
+WHERE f.booking_id = 118
+ORDER BY a.amenity_name;
+</code></pre>
+<pre><code>┌────────────┬──────────────────┬────────────┐
+│ booking_id │   amenity_name   │ amount_vnd │
+│   int32    │     varchar      │   int64    │
+├────────────┼──────────────────┼────────────┤
+│        118 │ air conditioning │   11700000 │
+│        118 │ pool             │   11700000 │
+│        118 │ washer           │   11700000 │
+│        118 │ wifi             │   11700000 │
+└────────────┴──────────────────┴────────────┘
+</code></pre>
+<p>Each line is right: this booking did earn 11,700,000 VND at a listing with a pool. But the lines do not add up to the total. A sum of these four rows says 46,800,000. When you report revenue by amenity, say so in the report.</p>
+<h2>For yes/no questions, use EXISTS</h2>
+<p>&ldquo;How many bookings were at a listing with a kitchen or parking?&rdquo; The answer for each booking is yes or no. A join to the bridge gives one row per match:</p>
+<pre><code class="language-sql">SELECT count(*) AS n_rows, count(DISTINCT f.booking_id) AS bookings
+FROM fct_bookings f
+JOIN dim_listing_history h   ON h.listing_key = f.listing_key
+JOIN app.listing_amenities x ON x.listing_id = h.listing_id
+WHERE x.amenity_id IN (2, 4);  -- kitchen, parking
+</code></pre>
+<pre><code>┌────────┬──────────┐
+│ n_rows │ bookings │
+│ int64  │  int64   │
+├────────┼──────────┤
+│    340 │      273 │
+└────────┴──────────┘
+</code></pre>
+<p><code>EXISTS</code> is true when its subquery finds at least one row. It adds no rows, so each booking is counted once:</p>
+<pre><code class="language-sql">SELECT count(*) AS bookings
+FROM fct_bookings f
+JOIN dim_listing_history h ON h.listing_key = f.listing_key
+WHERE EXISTS (
+  SELECT 1
+  FROM app.listing_amenities x
+  WHERE x.listing_id = h.listing_id
+    AND x.amenity_id IN (2, 4)
+);
+</code></pre>
+<pre><code>┌──────────┐
+│ bookings │
+│  int64   │
+├──────────┤
+│      273 │
+└──────────┘
+</code></pre>
+<p><code>count(DISTINCT ...)</code> rescues a count. It does not rescue a sum of money. <code>EXISTS</code> works for both.</p>
+<h2>Weights</h2>
+<p>Sometimes the money must be shared. Then give each bridge row a <strong>weight</strong>: the part that belongs to that row. The weights of one listing must add up to 1. <code>sum(amount_vnd * weight)</code> then adds up to the total.</p>
+<p><img alt="Listing 14 in the middle of three hosts. An example amount of 1,000,000 VND is split: Quang Bui weight 0.5 gets 500,000, Nga Ho 0.3 gets 300,000, Duc Mai 0.2 gets 200,000." src="../../images/stage8/bridge_tables/01_shared_listing.png" /></p>
+<p>Here are the hosts of listing 14. <code>share_pct</code> is a percentage.</p>
+<pre><code class="language-sql">SELECT * FROM app.listing_hosts WHERE listing_id = 14 ORDER BY share_pct DESC;
+</code></pre>
+<pre><code>┌────────────┬─────────┬───────────┐
+│ listing_id │ host_id │ share_pct │
+│   int32    │  int32  │   int32   │
+├────────────┼─────────┼───────────┤
+│         14 │       4 │        50 │
+│         14 │       9 │        30 │
+│         14 │      10 │        20 │
+└────────────┴─────────┴───────────┘
+</code></pre>
+<p>And here is booking 118 split over them. You build a bridge like <code>bridge</code> in the last exercise of this stage.</p>
+<pre><code class="language-sql">CREATE TEMP TABLE bridge AS
+SELECT listing_id, host_id, share_pct / 100 AS weight
+FROM app.listing_hosts;
+
+SELECT f.booking_id, o.host_name, x.weight, f.amount_vnd,
+       f.amount_vnd * x.weight AS share_vnd
+FROM fct_bookings f
+JOIN dim_listing_history h ON h.listing_key = f.listing_key
+JOIN bridge x              ON x.listing_id = h.listing_id
+JOIN app.hosts o           ON o.id = x.host_id
+WHERE f.booking_id = 118
+ORDER BY x.weight DESC;
+</code></pre>
+<pre><code>┌────────────┬───────────┬────────┬────────────┬───────────┐
+│ booking_id │ host_name │ weight │ amount_vnd │ share_vnd │
+│   int32    │  varchar  │ double │   int64    │  double   │
+├────────────┼───────────┼────────┼────────────┼───────────┤
+│        118 │ Quang Bui │    0.5 │   11700000 │ 5850000.0 │
+│        118 │ Nga Ho    │    0.3 │   11700000 │ 3510000.0 │
+│        118 │ Duc Mai   │    0.2 │   11700000 │ 2340000.0 │
+└────────────┴───────────┴────────┴────────────┴───────────┘
+</code></pre>
+<p>5,850,000 + 3,510,000 + 2,340,000 = 11,700,000. Nothing is counted twice and nothing is lost.</p>
+<h2>Which one?</h2>
+<table>
+<thead>
+<tr>
+<th>The question</th>
+<th>Weight?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&ldquo;Money that involved X&rdquo;, such as revenue of listings with a pool</td>
+<td>No</td>
+</tr>
+<tr>
+<td>&ldquo;Money that belongs to X&rdquo;, such as the income of one host</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Adding up the lines of a report by amenity.</strong> The sum is bigger than the real total.</li>
+<li><strong>Joining to the bridge for a yes/no question.</strong> A listing with both amenities is counted twice.</li>
+<li><strong>An inner join to a bridge with gaps.</strong> Listing 18 has no amenities. Its 9 checked-out bookings, 49,000,000 VND, drop out of an inner join to the amenity bridge.</li>
+<li><strong>Adding a weight column and not using it.</strong> Each host still gets the full amount.</li>
+<li><strong>Splitting equally when the shares differ.</strong> Use the agreed shares.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

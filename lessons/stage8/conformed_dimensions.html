@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Conformed dimensions</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Conformed dimensions</h1>
+<p>The app now records support tickets. To compare tickets with bookings safely, both must describe guests, listings and days in the same way.</p>
+<h2>One dimension, many facts</h2>
+<p>Each booking has a guest, a listing and a day. So does each ticket. Both facts can point at the same <code>dim_guest</code>, <code>dim_listing_history</code> and <code>dim_date</code>.</p>
+<p>A dimension that several facts share, with the same keys and the same meaning, is a <strong>conformed</strong> dimension. A city in the bookings report is then the same city in the tickets report.</p>
+<h2>What goes wrong without it</h2>
+<p>Imagine two teams that each keep their own city list. One writes <code>HCMC</code>. The other writes <code>Ho Chi Minh City</code>. To the database these are two different texts. The two numbers never meet in one report, and no error tells you.</p>
+<h2>The bus matrix</h2>
+<p>A <strong>bus matrix</strong> is a table with business processes as rows and dimensions as columns. A mark shows that a process can be described by that dimension. Draw it before you build.</p>
+<p><img alt="A bus matrix. Rows are bookings, tickets, payments and reviews. Columns are dim_date, dim_guest and dim_listing_history. Bookings and tickets are marked in all three columns and highlighted. Payments and reviews have a date, and reach guest and listing through their booking." src="../../images/stage8/conformed_dimensions/01_bus_matrix.png" /></p>
+<p><code>app.payments</code> and <code>app.reviews</code> hold a <code>booking_id</code>, not a guest or a listing. A fact built on them takes both from the booking.</p>
+<p>Read the matrix by column. Two processes can be compared by anything that both have a mark under. Bookings and tickets can be compared by date, by guest and by listing. The city is an attribute of the listing, so they can be compared by city too.</p>
+<h2>Drill across</h2>
+<p>To <strong>drill across</strong> is to compare two facts in three steps:</p>
+<ol>
+<li>Summarize one fact to a grain, such as one row per city.</li>
+<li>Summarize the other fact to the same grain.</li>
+<li>Join the two results.</li>
+</ol>
+<p>You did this in Stage 4 to avoid a fan-out. Never join the two facts to each other row by row.</p>
+<p>Here is June 2020, one row per city. This example reads the app&rsquo;s tables, so it has no surrogate keys.</p>
+<pre><code class="language-sql">WITH b AS (
+  SELECT c.city_name, count(*) AS bookings
+  FROM app.bookings b
+  JOIN app.listings l ON l.id = b.listing_id
+  JOIN app.cities c   ON c.id = l.city_id
+  WHERE b.created_at &gt;= DATE '2020-06-01' AND b.created_at &lt; DATE '2020-07-01'
+  GROUP BY c.city_name
+), t AS (
+  SELECT c.city_name, count(*) AS tickets
+  FROM app.tickets t
+  JOIN app.listings l ON l.id = t.listing_id
+  JOIN app.cities c   ON c.id = l.city_id
+  WHERE t.opened_at &gt;= DATE '2020-06-01' AND t.opened_at &lt; DATE '2020-07-01'
+  GROUP BY c.city_name
+)
+SELECT city_name, b.bookings, t.tickets
+FROM b
+FULL JOIN t USING (city_name)
+ORDER BY city_name;
+</code></pre>
+<pre><code>┌──────────────────┬──────────┬─────────┐
+│    city_name     │ bookings │ tickets │
+│     varchar      │  int64   │  int64  │
+├──────────────────┼──────────┼─────────┤
+│ Da Lat           │       12 │       2 │
+│ Da Nang          │        6 │       1 │
+│ Hanoi            │       16 │       1 │
+│ Ho Chi Minh City │        6 │       4 │
+│ Hoi An           │       14 │       2 │
+│ Singapore        │     NULL │       2 │
+└──────────────────┴──────────┴─────────┘
+</code></pre>
+<h2>Use a full join</h2>
+<p>Look at Singapore. It has 2 tickets and no bookings in June. A <code>LEFT JOIN</code> from the bookings would drop it, and those 2 tickets would be gone.</p>
+<p><code>FULL JOIN</code> keeps the rows of both sides. <code>USING (city_name)</code> joins on that column and gives you one <code>city_name</code> column, filled from whichever side has the row.</p>
+<p>The missing side is NULL. <code>coalesce(b.bookings, 0)</code> turns it into 0.</p>
+<h2>Ratios last</h2>
+<p>Divide after the join, when both counts stand next to each other. <code>nullif(b.bookings, 0)</code> returns NULL when the value is 0, so you never divide by zero. Replace the final <code>SELECT</code> of the query above with this one:</p>
+<pre><code class="language-sql">SELECT city_name,
+       coalesce(b.bookings, 0) AS bookings,
+       coalesce(t.tickets, 0)  AS tickets,
+       round(coalesce(t.tickets, 0) / nullif(b.bookings, 0), 2) AS tickets_per_booking
+FROM b
+FULL JOIN t USING (city_name)
+ORDER BY city_name;
+</code></pre>
+<pre><code>┌──────────────────┬──────────┬─────────┬─────────────────────┐
+│    city_name     │ bookings │ tickets │ tickets_per_booking │
+│     varchar      │  int64   │  int64  │       double        │
+├──────────────────┼──────────┼─────────┼─────────────────────┤
+│ Da Lat           │       12 │       2 │                0.17 │
+│ Da Nang          │        6 │       1 │                0.17 │
+│ Hanoi            │       16 │       1 │                0.06 │
+│ Ho Chi Minh City │        6 │       4 │                0.67 │
+│ Hoi An           │       14 │       2 │                0.14 │
+│ Singapore        │        0 │       2 │                NULL │
+└──────────────────┴──────────┴─────────┴─────────────────────┘
+</code></pre>
+<p>Singapore has no ratio. That is correct: there is nothing to divide by.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Keeping a second copy of a dimension.</strong> The two copies drift apart, and the reports stop matching.</li>
+<li><strong>Joining fact to fact.</strong> Every ticket repeats for every booking of the same city, and the counts blow up.</li>
+<li><strong>Using a <code>LEFT JOIN</code> to drill across.</strong> Rows that exist only on the right side vanish.</li>
+<li><strong>Leaving the missing side NULL.</strong> A count of nothing is 0.</li>
+<li><strong>Dividing before the join, or without <code>nullif</code>.</strong> Summarize first, divide last. In DuckDB <code>10 / 0</code> gives <code>inf</code>, not an error.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

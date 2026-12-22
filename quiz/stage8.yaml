@@ -1,0 +1,98 @@
+topic: stage8
+questions:
+- id: stage8_01
+  difficulty: easy
+  type: multiple_choice
+  prompt: What makes `dim_listing_history` a conformed dimension?
+  options:
+    a: It is built from only one source table, with no joins to any other
+    b: Several facts use it, with the same keys and meaning
+    c: It holds one row per listing and no history
+    d: Every column in it is a surrogate key
+  answer: b
+  explanation: A conformed dimension is shared by several facts and means the same in each. That is why their results can be compared.
+  related_item: conformed_dimensions
+- id: stage8_02
+  difficulty: medium
+  type: multiple_choice
+  prompt: 'A bus matrix has these marks. `bookings`: date, listing, platform. `tickets`: date, listing. By which of these can you compare the two?'
+  options:
+    a: By platform, date and listing
+    b: By platform only
+    c: By date and listing
+    d: By nothing, they are two facts
+  answer: c
+  explanation: You can compare two processes by the dimensions that both have. Only bookings have a platform.
+  related_item: conformed_dimensions
+- id: stage8_03
+  difficulty: medium
+  type: multiple_choice
+  prompt: Which order of steps drills across bookings and tickets?
+  options:
+    a: Summarize each fact to city and month, then join the results
+    b: Join the two facts row by row on city, then summarize the joined rows
+    c: Join the two facts on guest, then divide row by row
+    d: Summarize bookings, then join every ticket row to it
+  answer: a
+  explanation: Each fact is summarized on its own first. The two results have one row per city and month, so the join cannot repeat rows.
+  related_item: drill_across
+- id: stage8_04
+  difficulty: easy
+  type: multiple_choice
+  prompt: In one month, Singapore has 2 tickets and no bookings. Which join of the two summaries keeps it, whichever side has the gap?
+  options:
+    a: '`INNER JOIN`'
+    b: '`LEFT JOIN` from bookings'
+    c: '`CROSS JOIN`'
+    d: '`FULL JOIN`'
+  answer: d
+  explanation: '`FULL JOIN` keeps the rows of both sides. A left join from bookings would drop Singapore.'
+  related_item: drill_across
+- id: stage8_05
+  difficulty: medium
+  type: multiple_choice
+  prompt: Which relationship needs a bridge?
+  options:
+    a: Each booking has one guest, and a guest has many bookings
+    b: A listing has many amenities, and each is in many listings
+    c: Each listing is in exactly one city, and a city has many listings in it
+    d: Each booking has one booking date
+  answer: b
+  explanation: That relationship is many-to-many. A bridge holds one row per pair.
+  related_item: bridge_tables
+- id: stage8_06
+  difficulty: medium
+  type: multiple_choice
+  prompt: Revenue by amenity adds up to more than the total revenue. Why?
+  options:
+    a: Cancelled bookings are counted again, once for every amenity row
+    b: The amenity names are not unique
+    c: A booking appears once for each amenity of its listing
+    d: The weights add up to more than 1
+  answer: c
+  explanation: The join to the bridge repeats a booking once per amenity. Each line is right, but the lines overlap.
+  related_item: bridge_amenities
+- id: stage8_07
+  difficulty: easy
+  type: multiple_choice
+  prompt: Three hosts share a listing with `share_pct` 50, 30 and 20. What must their weights add up to?
+  options:
+    a: '1'
+    b: '100'
+    c: '3'
+    d: It depends on the amount
+  answer: a
+  explanation: 'A weight is a fraction of the whole: 0.5, 0.3 and 0.2. Together they make 1, so weighted amounts add up to the real total.'
+  related_item: bridge_hosts
+- id: stage8_08
+  difficulty: hard
+  type: multiple_choice
+  prompt: A listing has wifi and a pool. It has 3 bookings. A query joins them to the amenity bridge, keeps `wifi` and `pool`, and runs `count(*)`. What does it return, and what would `EXISTS` count?
+  options:
+    a: 3, and `EXISTS` counts 3
+    b: 3, and `EXISTS` counts 6
+    c: 6, and `EXISTS` counts 6
+    d: 6, and `EXISTS` counts 3
+  answer: d
+  explanation: 'The join gives one row per booking and amenity: 3 times 2 is 6. `EXISTS` adds no rows, so it counts each booking once.'
+  related_item: bridge_amenities
