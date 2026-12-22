@@ -46,7 +46,7 @@ Both return TIMESTAMP values, so cast them with `::DATE`.
 
 ## Which days are the weekend
 
-DuckDB has two functions that number the days of a week, and they disagree about Sunday.
+Two DuckDB functions number the days of a week, and they disagree about Sunday.
 
 ```sql
 SELECT d::DATE AS full_date,

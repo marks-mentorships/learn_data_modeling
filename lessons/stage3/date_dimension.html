@@ -45,7 +45,7 @@ FROM generate_series(DATE '2020-01-01', DATE '2020-01-31', INTERVAL 1 DAY);
 </code></pre>
 <p>Both return TIMESTAMP values, so cast them with <code>::DATE</code>.</p>
 <h2>Which days are the weekend</h2>
-<p>DuckDB has two functions that number the days of a week, and they disagree about Sunday.</p>
+<p>Two DuckDB functions number the days of a week, and they disagree about Sunday.</p>
 <pre><code class="language-sql">SELECT d::DATE AS full_date,
        dayname(d) AS day_name,
        isodow(d) AS isodow,
