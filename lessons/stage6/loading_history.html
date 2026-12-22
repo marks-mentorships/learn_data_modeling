@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Load new versions every day</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Load new versions every day</h1>
+<p>A history table is only useful if it keeps up with the app. This page adds one day of changes with two statements, and you can run them twice without harm.</p>
+<h2>Why not rebuild</h2>
+<p>Most sources overwrite. When a price changes, the app keeps the new price only. If all you get is today&rsquo;s export, the past exists nowhere but in your table. Drop it and rebuild, and the past is gone.</p>
+<p>On 2020-07-01 a new export arrives: <code>app.listings_20200701</code>. The view <code>incoming</code> gives it the column names of <code>dim_listing_history</code>:</p>
+<pre><code class="language-sql">CREATE OR REPLACE VIEW incoming AS
+SELECT l.id AS listing_id, l.title, c.city_name, c.region, l.room_type, l.nightly_price_vnd
+FROM app.listings_20200701 l
+JOIN app.cities c ON c.id = l.city_id;
+</code></pre>
+<p>Listing 3 has a new price in it: 1,250,000. Here is listing 3 before the load:</p>
+<pre><code class="language-sql">SELECT listing_key, room_type, nightly_price_vnd, valid_from, valid_to, is_current
+FROM dim_listing_history
+WHERE listing_id = 3
+ORDER BY valid_from;
+</code></pre>
+<pre><code>┌─────────────┬──────────────┬───────────────────┬────────────┬────────────┬────────────┐
+│ listing_key │  room_type   │ nightly_price_vnd │ valid_from │  valid_to  │ is_current │
+│    int64    │   varchar    │       int64       │    date    │    date    │  boolean   │
+├─────────────┼──────────────┼───────────────────┼────────────┼────────────┼────────────┤
+│           4 │ entire home  │           1100000 │ 2019-10-11 │ 2020-01-20 │ false      │
+│           5 │ entire home  │           1250000 │ 2020-01-20 │ 2020-04-15 │ false      │
+│           6 │ private room │           1150000 │ 2020-04-15 │ 9999-12-31 │ true       │
+└─────────────┴──────────────┴───────────────────┴────────────┴────────────┴────────────┘
+</code></pre>
+<h2>Step 1: close</h2>
+<p>For each current row whose values differ from the export, set <code>valid_to</code> to the load day and <code>is_current</code> to false. <code>UPDATE ... FROM</code> updates a table with values from a second one.</p>
+<pre><code class="language-sql">UPDATE dim_listing_history AS h
+SET valid_to = DATE '2020-07-01', is_current = false
+FROM incoming i
+WHERE i.listing_id = h.listing_id
+  AND h.is_current
+  AND (i.room_type IS DISTINCT FROM h.room_type
+       OR i.nightly_price_vnd IS DISTINCT FROM h.nightly_price_vnd);
+
+SELECT listing_key, nightly_price_vnd, valid_from, valid_to, is_current
+FROM dim_listing_history
+WHERE listing_id = 3
+ORDER BY valid_from;
+</code></pre>
+<pre><code>┌─────────────┬───────────────────┬────────────┬────────────┬────────────┐
+│ listing_key │ nightly_price_vnd │ valid_from │  valid_to  │ is_current │
+│    int64    │       int64       │    date    │    date    │  boolean   │
+├─────────────┼───────────────────┼────────────┼────────────┼────────────┤
+│           4 │           1100000 │ 2019-10-11 │ 2020-01-20 │ false      │
+│           5 │           1250000 │ 2020-01-20 │ 2020-04-15 │ false      │
+│           6 │           1150000 │ 2020-04-15 │ 2020-07-01 │ false      │
+└─────────────┴───────────────────┴────────────┴────────────┴────────────┘
+</code></pre>
+<p>Key 6 now ends on 2020-07-01. For a moment listing 3 has no current row.</p>
+<h2>Step 2: insert</h2>
+<p>Add a row for each listing in the export that has no current row. That one rule covers both cases: changed listings, which you closed a moment ago, and new listings.</p>
+<p><code>NOT EXISTS</code> is true when its subquery returns no rows.</p>
+<pre><code class="language-sql">INSERT INTO dim_listing_history
+  (listing_key, listing_id, title, city_name, region, room_type,
+   nightly_price_vnd, valid_from, valid_to, is_current)
+SELECT (SELECT max(listing_key) FROM dim_listing_history)
+         + row_number() OVER (ORDER BY i.listing_id),
+       i.listing_id, i.title, i.city_name, i.region, i.room_type,
+       i.nightly_price_vnd,
+       DATE '2020-07-01', DATE '9999-12-31', true
+FROM incoming i
+WHERE NOT EXISTS (
+  SELECT 1 FROM dim_listing_history h
+  WHERE h.listing_id = i.listing_id AND h.is_current
+);
+
+SELECT listing_key, nightly_price_vnd, valid_from, valid_to, is_current
+FROM dim_listing_history
+WHERE listing_id = 3
+ORDER BY valid_from;
+</code></pre>
+<pre><code>┌─────────────┬───────────────────┬────────────┬────────────┬────────────┐
+│ listing_key │ nightly_price_vnd │ valid_from │  valid_to  │ is_current │
+│    int64    │       int64       │    date    │    date    │  boolean   │
+├─────────────┼───────────────────┼────────────┼────────────┼────────────┤
+│           4 │           1100000 │ 2019-10-11 │ 2020-01-20 │ false      │
+│           5 │           1250000 │ 2020-01-20 │ 2020-04-15 │ false      │
+│           6 │           1150000 │ 2020-04-15 │ 2020-07-01 │ false      │
+│          41 │           1250000 │ 2020-07-01 │ 9999-12-31 │ true       │
+└─────────────┴───────────────────┴────────────┴────────────┴────────────┘
+</code></pre>
+<p><img alt="Listing 3 three times. Before: the row with key 6 at 1,150,000 is open until 9999-12-31. After step 1: key 6 ends on 2020-07-01. After step 2: key 6 stays closed and a new open row with key 41 at 1,250,000 starts on 2020-07-01. Running both steps again changes nothing." src="../../images/stage6/loading_history/01_close_then_insert.png" /></p>
+<h2>Compare safely</h2>
+<p><code>a &lt;&gt; b</code> gives NULL when either side is NULL, and <code>WHERE</code> drops a row whose test is NULL. So a value that changes from empty to filled goes unnoticed. <code>a IS DISTINCT FROM b</code> treats NULL as a value and always answers true or false.</p>
+<pre><code class="language-sql">SELECT NULL &lt;&gt; 900000 AS with_not_equal,
+       NULL IS DISTINCT FROM 900000 AS with_is_distinct,
+       NULL IS DISTINCT FROM NULL AS two_nulls;
+</code></pre>
+<pre><code>┌────────────────┬──────────────────┬───────────┐
+│ with_not_equal │ with_is_distinct │ two_nulls │
+│    boolean     │     boolean      │  boolean  │
+├────────────────┼──────────────────┼───────────┤
+│ NULL           │ true             │ false     │
+└────────────────┴──────────────────┴───────────┘
+</code></pre>
+<h2>New keys</h2>
+<p><code>(SELECT max(listing_key) FROM dim_listing_history)</code> is the highest key so far. <code>row_number()</code> adds 1, 2, 3 on top of it. Never renumber old rows: facts point at them.</p>
+<h2>Safe to run twice</h2>
+<p>Run both statements again. Then count the rows:</p>
+<pre><code class="language-sql">UPDATE dim_listing_history AS h
+SET valid_to = DATE '2020-07-01', is_current = false
+FROM incoming i
+WHERE i.listing_id = h.listing_id
+  AND h.is_current
+  AND (i.room_type IS DISTINCT FROM h.room_type
+       OR i.nightly_price_vnd IS DISTINCT FROM h.nightly_price_vnd);
+
+INSERT INTO dim_listing_history
+  (listing_key, listing_id, title, city_name, region, room_type,
+   nightly_price_vnd, valid_from, valid_to, is_current)
+SELECT (SELECT max(listing_key) FROM dim_listing_history)
+         + row_number() OVER (ORDER BY i.listing_id),
+       i.listing_id, i.title, i.city_name, i.region, i.room_type,
+       i.nightly_price_vnd,
+       DATE '2020-07-01', DATE '9999-12-31', true
+FROM incoming i
+WHERE NOT EXISTS (
+  SELECT 1 FROM dim_listing_history h
+  WHERE h.listing_id = i.listing_id AND h.is_current
+);
+
+SELECT count(*) AS n_rows, count(*) FILTER (WHERE is_current) AS n_current
+FROM dim_listing_history;
+</code></pre>
+<pre><code>┌────────┬───────────┐
+│ n_rows │ n_current │
+│ int64  │   int64   │
+├────────┼───────────┤
+│     44 │        25 │
+└────────┴───────────┘
+</code></pre>
+<p>The table had 40 rows before the first load and 44 after it. The second run added nothing: no row differs, and every listing in the export has a current row. A step that gives the same result however many times you run it is called <strong>idempotent</strong>. A load that failed halfway can then be run again.</p>
+<p>Listing 24 is not in the export. Neither statement touches it, so its last row stays current. <code>count(*) FILTER (WHERE ...)</code> counts only the rows that pass the test.</p>
+<h2>Why not one MERGE</h2>
+<p>A changed listing needs two things: an update of the old row and a new row. In a <code>MERGE</code>, each matched pair of rows gets only the first <code>WHEN</code> clause that applies. Here is a small copy of listing 3:</p>
+<pre><code class="language-sql">CREATE TEMP TABLE history (listing_id INT, price BIGINT, is_current BOOLEAN);
+INSERT INTO history VALUES (3, 1150000, true);
+
+MERGE INTO history AS h
+USING (SELECT 3 AS listing_id, 1250000 AS price) AS i
+ON h.listing_id = i.listing_id AND h.is_current
+WHEN MATCHED AND h.price &lt;&gt; i.price THEN UPDATE SET is_current = false
+WHEN NOT MATCHED THEN INSERT VALUES (i.listing_id, i.price, true);
+
+SELECT * FROM history;
+</code></pre>
+<pre><code>┌────────────┬─────────┬────────────┐
+│ listing_id │  price  │ is_current │
+│   int32    │  int64  │  boolean   │
+├────────────┼─────────┼────────────┤
+│          3 │ 1150000 │ false      │
+└────────────┴─────────┴────────────┘
+</code></pre>
+<p>The old row is closed, and no new row was added. The pair matched, so <code>WHEN NOT MATCHED</code> did not apply. Two statements are easier to read and to check.</p>
+<h2>Check your history</h2>
+<p>After a load, three rules must hold for each listing:</p>
+<ul>
+<li><strong>No overlaps.</strong> A version does not start before the one before it ends.</li>
+<li><strong>No gaps.</strong> A version starts on the day the one before it ends.</li>
+<li><strong>One current row.</strong> Exactly one row has <code>is_current</code>.</li>
+</ul>
+<p><code>lead</code> reads a value from the next row, so it puts the next start beside each end:</p>
+<pre><code class="language-sql">SELECT listing_key, valid_from, valid_to,
+       lead(valid_from) OVER (ORDER BY valid_from) AS next_from,
+       is_current
+FROM dim_listing_history
+WHERE listing_id = 3
+ORDER BY valid_from;
+</code></pre>
+<pre><code>┌─────────────┬────────────┬────────────┬────────────┬────────────┐
+│ listing_key │ valid_from │  valid_to  │ next_from  │ is_current │
+│    int64    │    date    │    date    │    date    │  boolean   │
+├─────────────┼────────────┼────────────┼────────────┼────────────┤
+│           4 │ 2019-10-11 │ 2020-01-20 │ 2020-01-20 │ false      │
+│           5 │ 2020-01-20 │ 2020-04-15 │ 2020-04-15 │ false      │
+│           6 │ 2020-04-15 │ 2020-07-01 │ 2020-07-01 │ false      │
+│          41 │ 2020-07-01 │ 9999-12-31 │ NULL       │ true       │
+└─────────────┴────────────┴────────────┴────────────┴────────────┘
+</code></pre>
+<p>Each <code>valid_to</code> equals the <code>next_from</code> beside it, and only the last row is current. Listing 3 is clean.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Inserting before closing.</strong> The changed listing still has a current row, so the insert skips it. The update then closes it, and it is left with no current row.</li>
+<li><strong>Closing every current row.</strong> Unchanged listings get a new version each day.</li>
+<li><strong>Comparing with <code>&lt;&gt;</code>.</strong> A change to or from NULL is missed.</li>
+<li><strong>Renumbering the keys.</strong> Facts then point at the wrong versions.</li>
+<li><strong>Forgetting new listings.</strong> A load that only handles changes never adds them.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

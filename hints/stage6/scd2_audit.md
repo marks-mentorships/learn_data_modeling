@@ -8,4 +8,17 @@ A gap is `next_from > valid_to`. For the third problem, count the current rows o
 
 ## Hint 3
 
-Add `UNION ALL SELECT DISTINCT listing_id, 'gap' FROM ordered WHERE next_from > valid_to UNION ALL SELECT listing_id, 'two current' FROM bad_history WHERE is_current GROUP BY listing_id HAVING count(*) > 1`.
+Remove the `;` after `WHERE next_from < valid_to`, then add this below it.
+
+```sql
+UNION ALL
+SELECT DISTINCT listing_id, 'gap'
+FROM ordered
+WHERE next_from > valid_to
+UNION ALL
+SELECT listing_id, 'two current'
+FROM bad_history
+WHERE is_current
+GROUP BY listing_id
+HAVING count(*) > 1;
+```

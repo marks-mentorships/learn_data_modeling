@@ -1,0 +1,98 @@
+topic: stage6
+questions:
+- id: stage6_01
+  difficulty: easy
+  type: multiple_choice
+  prompt: A booking is made on day `d`. Which condition picks the version that was valid on `d`?
+  options:
+    a: '`valid_from <= d AND d < valid_to`'
+    b: '`valid_from <= d AND is_current = true`'
+    c: '`valid_from BETWEEN d AND valid_to`'
+    d: '`d >= valid_to AND d < valid_from + 1`'
+  answer: a
+  explanation: The day is on or after `valid_from` and before `valid_to`. You also match on the natural key, such as `listing_id`.
+  related_item: point_in_time
+- id: stage6_02
+  difficulty: medium
+  type: multiple_choice
+  prompt: A guest books on 2020-01-04 and checks in on 2020-03-01. The price changed on 2020-02-01 and was agreed at booking. Which date do you use to look up the version?
+  options:
+    a: 2020-03-01, the day of the stay
+    b: 2020-02-01, the day the price changed
+    c: 2020-01-04, the day of the booking
+    d: The day on which you run the load
+  answer: c
+  explanation: The fact records a booking, and the price was agreed then. Use the date of the event the fact records.
+  related_item: as_of_joins
+- id: stage6_03
+  difficulty: medium
+  type: multiple_choice
+  prompt: Version 1 ends with `valid_to` 2020-02-01. Version 2 has `valid_from` 2020-02-01. Which version does a booking made on 2020-02-01 belong to?
+  options:
+    a: Version 1, because its end is that day
+    b: Both, so the booking appears twice
+    c: Neither, so the booking is dropped
+    d: Version 2, as `valid_to` is left out
+  answer: d
+  explanation: The range includes `valid_from` and leaves out `valid_to`. So the change day belongs to the new version.
+  related_item: point_in_time
+- id: stage6_04
+  difficulty: medium
+  type: multiple_choice
+  prompt: 'A manager asks: "How much did we earn, over all time, from listings that are private rooms today?" How do you get the room type?'
+  options:
+    a: From the version that `listing_key` points at
+    b: From the current row of the same `listing_id`
+    c: From the oldest row of the same `listing_id`
+    d: From every row of the listing, then add them
+  answer: b
+  explanation: '"Today" means as it is now: go from the fact to its version, then through `listing_id` to the row with `is_current`.'
+  related_item: as_was_as_is
+- id: stage6_05
+  difficulty: medium
+  type: multiple_choice
+  prompt: A type 2 load closes changed rows, then inserts rows for listings with no current row. Why does closing come first?
+  options:
+    a: Until closed, a changed listing has a current row
+    b: '`INSERT` cannot run before `UPDATE` in the same file'
+    c: Closing creates the new keys that the insert needs
+    d: The new rows would otherwise start on an earlier day
+  answer: a
+  explanation: Before the close, a changed listing still has a current row, so the insert skips it.
+  related_item: loading_history
+- id: stage6_06
+  difficulty: medium
+  type: multiple_choice
+  prompt: The stored `room_type` is NULL and the export says `entire home`. What do `<>` and `IS DISTINCT FROM` return?
+  options:
+    a: true and true
+    b: false and true
+    c: NULL and NULL
+    d: NULL and true
+  answer: d
+  explanation: '`<>` gives NULL when a side is NULL, so `WHERE` drops the row. `IS DISTINCT FROM` answers true and the change is noticed.'
+  related_item: scd2_load
+- id: stage6_07
+  difficulty: easy
+  type: multiple_choice
+  prompt: Which load is idempotent for one export?
+  options:
+    a: Each run adds one more version for every listing
+    b: A second run changes nothing in the table
+    c: Each run gives all the rows new surrogate keys
+    d: A second run closes the rows the first one added
+  answer: b
+  explanation: Idempotent means that running it again gives the same result as running it once.
+  related_item: loading_history
+- id: stage6_08
+  difficulty: medium
+  type: multiple_choice
+  prompt: Why must a load never renumber the old rows of a history table?
+  options:
+    a: Facts hold those keys and would point wrong
+    b: DuckDB cannot change a number once it is stored
+    c: The `valid_from` dates would change with the keys
+    d: Keys must be in the same order as listing ids
+  answer: a
+  explanation: A fact holds `listing_key`. If the key moves to another row, the fact reads another version, or none.
+  related_item: scd2_load

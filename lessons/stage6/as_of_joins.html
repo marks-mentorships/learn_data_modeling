@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Join a fact to the right version</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Join a fact to the right version</h1>
+<p><code>dim_listing_history</code> has one row per listing and version. A booking belongs to one of those versions. This page shows how to find it, and which version to report.</p>
+<h2>The lookup</h2>
+<p>Listing 8 changed twice. Here are its three versions:</p>
+<pre><code class="language-sql">SELECT listing_key, room_type, nightly_price_vnd, valid_from, valid_to
+FROM dim_listing_history
+WHERE listing_id = 8
+ORDER BY valid_from;
+</code></pre>
+<pre><code>┌─────────────┬──────────────┬───────────────────┬────────────┬────────────┐
+│ listing_key │  room_type   │ nightly_price_vnd │ valid_from │  valid_to  │
+│    int64    │   varchar    │       int64       │    date    │    date    │
+├─────────────┼──────────────┼───────────────────┼────────────┼────────────┤
+│          13 │ private room │            600000 │ 2019-10-26 │ 2020-02-01 │
+│          14 │ entire home  │            700000 │ 2020-02-01 │ 2020-05-20 │
+│          15 │ entire home  │            900000 │ 2020-05-20 │ 9999-12-31 │
+└─────────────┴──────────────┴───────────────────┴────────────┴────────────┘
+</code></pre>
+<p>A <strong>point-in-time join</strong> matches on two things:</p>
+<ol>
+<li>The natural key: the same listing.</li>
+<li>The date: the version that was valid on that day.</li>
+</ol>
+<p>The date test has two parts. The day is on or after <code>valid_from</code>, and before <code>valid_to</code>.</p>
+<pre><code class="language-sql">SELECT b.id AS booking_id, b.created_at::DATE AS booked_on,
+       d.listing_key, d.valid_from, d.valid_to
+FROM app.bookings b
+JOIN dim_listing_history d
+  ON  d.listing_id = b.listing_id
+  AND b.created_at::DATE &gt;= d.valid_from
+  AND b.created_at::DATE &lt;  d.valid_to
+WHERE b.id IN (43, 87, 328)
+ORDER BY b.id;
+</code></pre>
+<pre><code>┌────────────┬────────────┬─────────────┬────────────┬────────────┐
+│ booking_id │ booked_on  │ listing_key │ valid_from │  valid_to  │
+│   int32    │    date    │    int64    │    date    │    date    │
+├────────────┼────────────┼─────────────┼────────────┼────────────┤
+│         43 │ 2020-01-04 │          13 │ 2019-10-26 │ 2020-02-01 │
+│         87 │ 2020-02-01 │          14 │ 2020-02-01 │ 2020-05-20 │
+│        328 │ 2020-05-22 │          15 │ 2020-05-20 │ 9999-12-31 │
+└────────────┴────────────┴─────────────┴────────────┴────────────┘
+</code></pre>
+<p>Each booking found one version. <code>created_at</code> has a time of day, and <code>::DATE</code> keeps only the day.</p>
+<p><img alt="A timeline of listing 8 with three versions: private room at 600,000 from 2019-10-26, entire home at 700,000 from 2020-02-01, entire home at 900,000 from 2020-05-20. Booking 43 falls in the first, booking 87 sits exactly on 2020-02-01 and belongs to the second, booking 328 falls in the third." src="../../images/stage6/as_of_joins/01_bookings_on_timeline.png" /></p>
+<h2>The change day</h2>
+<p>Booking 87 was made on 2020-02-01, the day listing 8 changed. The old version ends that day and the new one starts that day. <code>valid_to</code> is left out, so only the new version matches.</p>
+<p><code>BETWEEN</code> includes both ends. Look what it does:</p>
+<pre><code class="language-sql">SELECT b.id AS booking_id, d.listing_key, d.nightly_price_vnd
+FROM app.bookings b
+JOIN dim_listing_history d
+  ON  d.listing_id = b.listing_id
+  AND b.created_at::DATE BETWEEN d.valid_from AND d.valid_to
+WHERE b.id = 87
+ORDER BY d.listing_key;
+</code></pre>
+<pre><code>┌────────────┬─────────────┬───────────────────┐
+│ booking_id │ listing_key │ nightly_price_vnd │
+│   int32    │    int64    │       int64       │
+├────────────┼─────────────┼───────────────────┤
+│         87 │          13 │            600000 │
+│         87 │          14 │            700000 │
+└────────────┴─────────────┴───────────────────┘
+</code></pre>
+<p>One booking became two rows. Its money is now counted twice.</p>
+<h2>Store the key once</h2>
+<p>Do the point-in-time join while you load the fact, and keep <code>listing_key</code> in the fact. Reports then join on <code>listing_key</code> alone. They always get the right version, and nobody has to repeat the date test.</p>
+<h2>Which date?</h2>
+<p>Use the date of the event that the fact records. <code>fct_bookings</code> records bookings, and the price was agreed on the booking day. So use <code>created_at</code>, not <code>check_in</code>.</p>
+<h2>Prove it</h2>
+<p>The app computed <code>amount_vnd</code> with the price of that day. So <code>nights</code> times the price of the version you picked must equal <code>amount_vnd</code>. Booking 43 was made on 2020-01-04 for 5 nights:</p>
+<table>
+<thead>
+<tr>
+<th>Price used</th>
+<th>5 nights</th>
+<th><code>amount_vnd</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>600,000, the version on the booking day</td>
+<td>3,000,000</td>
+<td>3,000,000</td>
+</tr>
+<tr>
+<td>900,000, the price today</td>
+<td>4,500,000</td>
+<td>3,000,000</td>
+</tr>
+</tbody>
+</table>
+<h2>As it was, or as it is</h2>
+<p>There are two honest questions about the same money.</p>
+<ul>
+<li>Revenue by room type <strong>as booked</strong>: join the fact on <code>listing_key</code>.</li>
+<li>Revenue by <strong>today&rsquo;s</strong> room type: go from that version to the current row of the same listing, through <code>listing_id</code>.</li>
+</ul>
+<pre><code class="language-sql">SELECT f.booking_id,
+       booked.room_type AS room_type_when_booked,
+       cur.room_type    AS room_type_now,
+       f.amount_vnd
+FROM fct_bookings f
+JOIN dim_listing_history AS booked ON booked.listing_key = f.listing_key
+JOIN dim_listing_history AS cur
+  ON cur.listing_id = booked.listing_id AND cur.is_current
+WHERE f.booking_id IN (43, 87, 328)
+ORDER BY f.booking_id;
+</code></pre>
+<pre><code>┌────────────┬───────────────────────┬───────────────┬────────────┐
+│ booking_id │ room_type_when_booked │ room_type_now │ amount_vnd │
+│   int32    │        varchar        │    varchar    │   int64    │
+├────────────┼───────────────────────┼───────────────┼────────────┤
+│         43 │ private room          │ entire home   │    3000000 │
+│         87 │ entire home           │ entire home   │    1400000 │
+│        328 │ entire home           │ entire home   │    2700000 │
+└────────────┴───────────────────────┴───────────────┴────────────┘
+</code></pre>
+<p>Booking 43 is private room money in the first report and entire home money in the second. The total is the same in both. Only the split changes.</p>
+<p><code>AND cur.is_current</code> matters. Without it, each booking matches every version of its listing.</p>
+<h2>Say which one you used</h2>
+<p>A column called <code>room_type</code> does not tell the reader which of the two it is. Put it in the column name or the title: <code>room_type_when_booked</code>, <code>room_type_now</code>.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Joining on <code>listing_id</code> alone.</strong> A booking of a listing with three versions appears three times.</li>
+<li><strong>Using <code>BETWEEN</code>.</strong> A booking made on a change day matches two versions.</li>
+<li><strong>Always taking the current version.</strong> Old bookings get today&rsquo;s price, and the amounts no longer agree.</li>
+<li><strong>Using <code>check_in</code> to pick the price.</strong> The price was agreed on the booking day.</li>
+<li><strong>Forgetting <code>is_current</code> on the second copy.</strong> Money is counted once per version.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>
