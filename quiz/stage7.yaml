@@ -1,0 +1,113 @@
+topic: stage7
+questions:
+  - id: stage7_01
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Three questions: (1) How much money came in on May 3? (2) How full was each listing in May? (3) How long from booking to check-in? Which kind of fact table fits each, in order?"
+    options:
+      a: "Transaction, periodic snapshot, accumulating snapshot"
+      b: "Periodic snapshot, transaction fact, accumulating snapshot"
+      c: "Transaction, accumulating snapshot, periodic snapshot"
+      d: "Accumulating snapshot, periodic snapshot, transaction"
+    answer: a
+    explanation: |
+      Money coming in is a set of events, so use a transaction fact. How full a listing was in a month needs one row per listing and month. Time between steps needs one row per booking with a date per step.
+    related_item: snapshots
+
+  - id: stage7_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What is the grain of `fct_listing_month`?"
+    options:
+      a: "One row per booked night"
+      b: "One row per listing and month"
+      c: "One row per booking in each month"
+      d: "One row per listing"
+    answer: b
+    explanation: |
+      A periodic snapshot has one row per thing per period. Here the thing is a listing and the period is a month.
+    related_item: fct_listing_month
+
+  - id: stage7_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A listing has these nights booked: January 0, February 6, March 0. The snapshot has no rows for months with nothing. What does `avg(nights_booked)` return for this listing?"
+    options:
+      a: "`2.0`"
+      b: "`0.0`"
+      c: "`6.0`"
+      d: "`3.0`"
+    answer: c
+    explanation: |
+      Only the February row exists, so the average is 6. With a row of 0 for January and March, the average is 2, which is right. That is why the snapshot keeps months with nothing.
+    related_item: snapshots
+
+  - id: stage7_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Which statement is true for `nights_booked` and `reviews_to_date` in the monthly snapshot?"
+    options:
+      a: "Both can be summed over listings and over months"
+      b: "Neither can be summed over listings"
+      c: "`nights_booked` can be summed over listings only"
+      d: "`reviews_to_date` cannot be summed over months"
+    answer: d
+    explanation: |
+      `reviews_to_date` is semi-additive: earlier reviews are still inside later months. `nights_booked` is additive, because each night is in one month only.
+    related_item: semi_additive
+
+  - id: stage7_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A listing has `reviews_to_date` of 2 in January, 5 in February and 11 in March. What is the value for quarter 1?"
+    options:
+      a: "`18`"
+      b: "`11`"
+      c: "`6`"
+      d: "`2`"
+    answer: b
+    explanation: |
+      Take the last value of the period, which is March. Adding the months gives 18, which counts January's reviews three times.
+    related_item: semi_additive
+
+  - id: stage7_06
+    difficulty: easy
+    type: multiple_choice
+    prompt: "In which kind of fact table is an existing row updated as time passes?"
+    options:
+      a: "Transaction fact"
+      b: "Periodic snapshot"
+      c: "Accumulating snapshot"
+      d: "None of the three kinds of fact"
+    answer: c
+    explanation: |
+      An accumulating snapshot has one row per thing in a process. The row gets a new date each time a step happens.
+    related_item: accumulating_snapshots
+
+  - id: stage7_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "In `fct_booking_lifecycle`, a booking has NULL in `checked_in_on`. What does it mean?"
+    options:
+      a: "The check-in has not happened, yet or ever"
+      b: "The booking was certainly cancelled"
+      c: "The guest checked in on the same day as the booking"
+      d: "The app lost the date of the check-in"
+    answer: a
+    explanation: |
+      NULL means the step has not happened. A confirmed booking may still get the date. A cancelled booking never does.
+    related_item: accumulating_snapshots
+
+  - id: stage7_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A booking was made on November 21. It has two `confirmed` events, on November 22 and November 23. Why take `min(happened_at)`?"
+    options:
+      a: "`min` removes the booking from the result"
+      b: "`max` would return NULL for two events"
+      c: "`min` keeps one row for each of the events"
+      d: "The first event is when it happened"
+    answer: d
+    explanation: |
+      The second event is a repeat that the app saved. `min` gives November 22, so the lag is 1 day. `max` gives November 23 and a lag of 2 days.
+    related_item: fct_booking_lifecycle

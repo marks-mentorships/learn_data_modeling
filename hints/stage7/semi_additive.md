@@ -8,4 +8,8 @@ The last month of quarter 1 is March and of quarter 2 is June. `sum(...) FILTER 
 
 ## Hint 3
 
-`sum(reviews_to_date) FILTER (WHERE month(month_start) IN (3, 6)) AS reviews_to_date`.
+Change only the line for the reviews:
+
+```sql
+sum(reviews_to_date) FILTER (WHERE month(month_start) IN (3, 6)) AS reviews_to_date
+```

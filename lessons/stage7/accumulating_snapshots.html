@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Accumulating snapshots</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Accumulating snapshots</h1>
+<h2>A process with steps</h2>
+<p>A booking goes through steps: booked, confirmed, checked in, checked out. Some bookings are cancelled instead.</p>
+<p>The questions about a process are different. How long does it take to confirm a booking? How many bookings get as far as check-in?</p>
+<p>The app records each step as one row in <code>app.booking_events</code>. These are the events of booking 44:</p>
+<pre><code class="language-sql">SELECT event, happened_at
+FROM app.booking_events
+WHERE booking_id = 44
+ORDER BY happened_at;
+</code></pre>
+<pre><code>┌─────────────┬─────────────────────┐
+│    event    │     happened_at     │
+│   varchar   │      timestamp      │
+├─────────────┼─────────────────────┤
+│ booked      │ 2020-01-04 10:30:00 │
+│ confirmed   │ 2020-01-04 11:30:00 │
+│ checked_in  │ 2020-01-14 17:47:00 │
+│ checked_out │ 2020-01-15 11:46:00 │
+└─────────────┴─────────────────────┘
+</code></pre>
+<p>To get the time between two steps from this table, you must join it to itself. That gets long fast.</p>
+<h2>One row that fills up</h2>
+<p>An <strong>accumulating snapshot</strong> has one row per thing that goes through the process. Here it is one row per booking, with one date column per step. Such a step is called a <strong>milestone</strong>.</p>
+<p>A milestone that has not happened is NULL. When it happens, the row is <strong>updated</strong>. Transaction facts and periodic snapshots are different: you only add rows to them.</p>
+<p>In this course you do not run an update. You rebuild the whole table from the events, and the result is the same.</p>
+<p><img alt="The row of booking 44 drawn on three days. On January 4 it has the booked and confirmed dates. On January 14 the check-in date is added, and on January 15 the check-out date. The cancelled cell stays empty. Booking 45 was cancelled, so it has only a booked date and a cancelled date, and its three middle cells stay empty." src="../../images/stage7/accumulating_snapshots/01_row_fills_up.png" /></p>
+<h2>From events to columns</h2>
+<p>An aggregate with <code>FILTER</code> looks at some rows only. So one <code>GROUP BY</code> can make one column per event:</p>
+<pre><code class="language-sql">SELECT booking_id,
+       min(happened_at) FILTER (WHERE event = 'booked')::DATE    AS booked_on,
+       min(happened_at) FILTER (WHERE event = 'confirmed')::DATE AS confirmed_on
+FROM app.booking_events
+WHERE booking_id IN (7, 44, 45)
+GROUP BY booking_id
+ORDER BY booking_id;
+</code></pre>
+<pre><code>┌────────────┬────────────┬──────────────┐
+│ booking_id │ booked_on  │ confirmed_on │
+│   int32    │    date    │     date     │
+├────────────┼────────────┼──────────────┤
+│          7 │ 2019-11-21 │ 2019-11-22   │
+│         44 │ 2020-01-04 │ 2020-01-04   │
+│         45 │ 2020-01-08 │ NULL         │
+└────────────┴────────────┴──────────────┘
+</code></pre>
+<p>Booking 45 was never confirmed, so it gets NULL. It keeps its row.</p>
+<h2>Why <code>min</code></h2>
+<p>The app saved &ldquo;confirmed&rdquo; twice for 9 bookings. Booking 7 is one of them:</p>
+<pre><code class="language-sql">SELECT happened_at, event
+FROM app.booking_events
+WHERE booking_id = 7 AND event = 'confirmed'
+ORDER BY happened_at;
+</code></pre>
+<pre><code>┌─────────────────────┬───────────┐
+│     happened_at     │   event   │
+│      timestamp      │  varchar  │
+├─────────────────────┼───────────┤
+│ 2019-11-22 15:03:00 │ confirmed │
+│ 2019-11-23 21:03:00 │ confirmed │
+└─────────────────────┴───────────┘
+</code></pre>
+<p>The first one is when it happened. <code>min</code> picks it. <code>max</code> would move the confirmation one day later.</p>
+<h2>Time between steps</h2>
+<p>The time between two milestones is a <strong>lag</strong>, and it is a measure. <code>date_diff('day', booked_on, confirmed_on)</code> counts the days. It is NULL while one of the two dates is missing.</p>
+<h2>Worked example</h2>
+<p>In the next exercise you build <code>fct_booking_lifecycle</code>. These are two of its rows:</p>
+<pre><code class="language-sql">SELECT booking_id, booked_on, confirmed_on, checked_in_on, checked_out_on, cancelled_on, days_to_confirm
+FROM fct_booking_lifecycle
+WHERE booking_id IN (44, 45)
+ORDER BY booking_id;
+</code></pre>
+<pre><code>┌────────────┬────────────┬──────────────┬───────────────┬────────────────┬──────────────┬─────────────────┐
+│ booking_id │ booked_on  │ confirmed_on │ checked_in_on │ checked_out_on │ cancelled_on │ days_to_confirm │
+│   int32    │    date    │     date     │     date      │      date      │     date     │      int64      │
+├────────────┼────────────┼──────────────┼───────────────┼────────────────┼──────────────┼─────────────────┤
+│         44 │ 2020-01-04 │ 2020-01-04   │ 2020-01-14    │ 2020-01-15     │ NULL         │               0 │
+│         45 │ 2020-01-08 │ NULL         │ NULL          │ NULL           │ 2020-01-09   │            NULL │
+└────────────┴────────────┴──────────────┴───────────────┴────────────────┴──────────────┴─────────────────┘
+</code></pre>
+<p>NULL means the step has not happened: not yet, or never. Booking 45 is cancelled, so it will never be checked in.</p>
+<p><code>count(column)</code> skips NULL. So one query shows how many bookings reached each step:</p>
+<pre><code class="language-sql">SELECT count(*)              AS booked,
+       count(confirmed_on)   AS confirmed,
+       count(checked_in_on)  AS checked_in,
+       count(checked_out_on) AS checked_out,
+       count(cancelled_on)   AS cancelled
+FROM fct_booking_lifecycle;
+</code></pre>
+<pre><code>┌────────┬───────────┬────────────┬─────────────┬───────────┐
+│ booked │ confirmed │ checked_in │ checked_out │ cancelled │
+│ int64  │   int64   │   int64    │    int64    │   int64   │
+├────────┼───────────┼────────────┼─────────────┼───────────┤
+│    400 │       343 │        316 │         310 │        50 │
+└────────┴───────────┴────────────┴─────────────┴───────────┘
+</code></pre>
+<p><code>avg</code> skips NULL too:</p>
+<pre><code class="language-sql">SELECT count(days_to_confirm) AS confirmed_bookings,
+       round(avg(days_to_confirm), 2) AS avg_days_to_confirm
+FROM fct_booking_lifecycle;
+</code></pre>
+<pre><code>┌────────────────────┬─────────────────────┐
+│ confirmed_bookings │ avg_days_to_confirm │
+│       int64        │       double        │
+├────────────────────┼─────────────────────┤
+│                343 │                1.02 │
+└────────────────────┴─────────────────────┘
+</code></pre>
+<p>The average covers the 343 confirmed bookings only. A booking that still waits does not pull it up or down.</p>
+<h2>The three kinds of fact table</h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>One row is</th>
+<th>Are rows updated?</th>
+<th>Typical question</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Transaction</td>
+<td>one event</td>
+<td>no</td>
+<td>How much money came in during March?</td>
+</tr>
+<tr>
+<td>Periodic snapshot</td>
+<td>one thing in one period</td>
+<td>no</td>
+<td>How full was each listing in March?</td>
+</tr>
+<tr>
+<td>Accumulating snapshot</td>
+<td>one thing and all its steps</td>
+<td>yes</td>
+<td>How long does confirmation take?</td>
+</tr>
+</tbody>
+</table>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Joining the events table to itself with an inner join.</strong> Bookings without that step disappear.</li>
+<li><strong>Using <code>max</code>, or a plain join, on repeated events.</strong> You get the wrong date, or two rows for one booking.</li>
+<li><strong>Filling a NULL date with a made-up date, or a NULL lag with 0.</strong> The step did not happen. A 0 would pull the average down.</li>
+<li><strong>Reading <code>avg(days_to_confirm)</code> as an average of all bookings.</strong> It covers confirmed bookings only.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>
