@@ -118,7 +118,7 @@ This opens a DuckDB shell with the tables that the exercise starts from. Type `.
 6. The tool courses. **You are here.** This course needs only steps 1 to 3. [learn_snowflake](https://github.com/marks-mentorships/learn_snowflake) is a good next one: the same ideas on a cloud warehouse.
 7. The capstone, where you build a whole pipeline
 
-New to the big picture? The comic in [learn-data](https://github.com/marks-mentorships/learn-data) shows how these pieces fit together, with the same homestay company.
+New to the big picture? The comic in learn-data shows how these pieces fit together, with the same homestay company.
 
 ## For contributors
 
