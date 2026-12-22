@@ -108,7 +108,7 @@ JOIN app.payments p ON p.booking_id = b.id;
 
 ## It also hides
 
-An inner join drops rows with no match. Bookings with no payment vanish:
+An inner join drops rows with no match. Bookings with no payment vanish. This query finds them. `NOT EXISTS` keeps the bookings for which the subquery finds no row.
 
 ```sql
 SELECT count(*) AS unpaid, sum(amount_vnd) AS unpaid_vnd

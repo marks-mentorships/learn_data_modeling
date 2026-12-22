@@ -8,7 +8,7 @@ Sum the payments per booking in a CTE first. Then `LEFT JOIN` the CTE, so that b
 
 ## Hint 3
 
-Build the payments CTE:
+Build the payments CTE. It goes right after `CREATE OR REPLACE TABLE platform_money AS`:
 
 ```sql
 WITH paid AS (

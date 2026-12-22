@@ -87,7 +87,7 @@ JOIN app.payments p ON p.booking_id = b.id;
 </code></pre>
 <p>400 rows became 563. The total grew by 509,900,000.</p>
 <h2>It also hides</h2>
-<p>An inner join drops rows with no match. Bookings with no payment vanish:</p>
+<p>An inner join drops rows with no match. Bookings with no payment vanish. This query finds them. <code>NOT EXISTS</code> keeps the bookings for which the subquery finds no row.</p>
 <pre><code class="language-sql">SELECT count(*) AS unpaid, sum(amount_vnd) AS unpaid_vnd
 FROM app.bookings b
 WHERE NOT EXISTS (SELECT 1

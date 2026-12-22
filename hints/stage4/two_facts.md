@@ -20,4 +20,4 @@ WITH b AS (
 )
 ```
 
-Then `LEFT JOIN` both `b` and `t` to `dim_listing` on `listing_id`. Wrap each of the three numbers in `coalesce(..., 0)`.
+The `WITH` block goes right after `CREATE OR REPLACE TABLE listing_activity AS`. In the main query, `LEFT JOIN` both `b` and `t` to `dim_listing` on `listing_id`. Wrap each of the three numbers in `coalesce(..., 0)`.
