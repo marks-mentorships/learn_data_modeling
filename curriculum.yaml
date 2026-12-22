@@ -1,0 +1,740 @@
+# curriculum.yaml: every lesson and exercise in the modeling-learn course.
+#
+# Exercises are SQL files. verifier/model.py runs the learner's file in a fresh
+# in-memory DuckDB and applies `model_checks` (rule types: see CLAUDE.md).
+# `setup` lists earlier exercises whose solutions are run first.
+
+stages:
+  - id: stage_0_setup
+    title: "Stage 0 — Setup"
+    items:
+      - id: what_is_modeling
+        title: "What is dimensional modeling?"
+        type: lesson
+        file: lessons/stage0/what_is_modeling.html
+
+      - id: meet_the_data
+        title: "The app tables and how checks work"
+        type: lesson
+        file: lessons/stage0/meet_the_data.html
+
+      - id: first_table
+        title: "Build your first table"
+        type: exercise
+        lesson:   lessons/stage0/meet_the_data.html
+        exercise: exercises/stage0/first_table.sql
+        original: originals/stage0/first_table.sql
+        hints:    hints/stage0/first_table.md
+        verifier: model
+        model_checks:
+          rules:
+            - {type: columns, table: bookings_by_state, columns: [state, bookings]}
+            - {type: unique, table: bookings_by_state, columns: [state]}
+            - {type: matches, name: "bookings per state", sql: "SELECT state, bookings FROM bookings_by_state"}
+
+      - id: app_question
+        title: "Answer a question from the app tables"
+        type: exercise
+        lesson:   lessons/stage0/what_is_modeling.html
+        exercise: exercises/stage0/app_question.sql
+        original: originals/stage0/app_question.sql
+        hints:    hints/stage0/app_question.md
+        verifier: model
+        quiz: quiz/stage0.yaml
+        model_checks:
+          rules:
+            - {type: columns, table: city_revenue, columns: [city_name, country_name, revenue_vnd]}
+            - {type: unique, table: city_revenue, columns: [city_name]}
+            - {type: matches, name: "revenue per city", sql: "SELECT city_name, country_name, revenue_vnd FROM city_revenue", message: "Keep only bookings with state 'checked_out' and sum amount_vnd."}
+
+  - id: stage_1_grain
+    title: "Stage 1 — Grain"
+    items:
+      - id: grain
+        title: "What one row means"
+        type: lesson
+        file: lessons/stage1/grain.html
+
+      - id: find_the_grain
+        title: "Find the grain of five tables"
+        type: exercise
+        lesson:   lessons/stage1/grain.html
+        exercise: exercises/stage1/find_the_grain.sql
+        original: originals/stage1/find_the_grain.sql
+        hints:    hints/stage1/find_the_grain.md
+        verifier: model
+        model_checks:
+          rules:
+            - {type: unique, table: grain_answers, columns: [table_name]}
+            - {type: matches, name: "grain of countries", sql: "SELECT array_to_string(list_sort(string_split(replace(lower(key_columns), ' ', ''), ',')), ',') FROM grain_answers WHERE table_name = 'countries'", hide: true, message: "Read app.countries again and finish the sentence: one row per ..."}
+            - {type: matches, name: "grain of listing_hosts", sql: "SELECT array_to_string(list_sort(string_split(replace(lower(key_columns), ' ', ''), ',')), ',') FROM grain_answers WHERE table_name = 'listing_hosts'", hide: true, message: "Read app.listing_hosts again and finish the sentence: one row per ..."}
+            - {type: matches, name: "grain of listing_amenities", sql: "SELECT array_to_string(list_sort(string_split(replace(lower(key_columns), ' ', ''), ',')), ',') FROM grain_answers WHERE table_name = 'listing_amenities'", hide: true, message: "Read app.listing_amenities again and finish the sentence: one row per ..."}
+            - {type: matches, name: "grain of listing_changes", sql: "SELECT array_to_string(list_sort(string_split(replace(lower(key_columns), ' ', ''), ',')), ',') FROM grain_answers WHERE table_name = 'listing_changes'", hide: true, message: "Read app.listing_changes again and finish the sentence: one row per ..."}
+            - {type: matches, name: "grain of reviews", sql: "SELECT array_to_string(list_sort(string_split(replace(lower(key_columns), ' ', ''), ',')), ',') FROM grain_answers WHERE table_name = 'reviews'", hide: true, message: "Read app.reviews again and finish the sentence: one row per ..."}
+
+      - id: prove_the_grain
+        title: "Test three claims about grain"
+        type: exercise
+        lesson:   lessons/stage1/grain.html
+        exercise: exercises/stage1/prove_the_grain.sql
+        original: originals/stage1/prove_the_grain.sql
+        hints:    hints/stage1/prove_the_grain.md
+        verifier: model
+        model_checks:
+          rules:
+            - {type: columns, table: grain_checks, columns: [table_name, total_rows, distinct_keys, claim_holds]}
+            - {type: unique, table: grain_checks, columns: [table_name]}
+            - {type: matches, name: "counts for each claim", sql: "SELECT table_name, total_rows, distinct_keys, claim_holds FROM grain_checks", message: "The key of booking_events is the pair (booking_id, event)."}
+
+      - id: choosing_grain
+        title: "Choosing and changing a grain"
+        type: lesson
+        file: lessons/stage1/choosing_grain.html
+
+      - id: payments_per_booking
+        title: "Payments: one row per booking"
+        type: exercise
+        lesson:   lessons/stage1/choosing_grain.html
+        exercise: exercises/stage1/payments_per_booking.sql
+        original: originals/stage1/payments_per_booking.sql
+        hints:    hints/stage1/payments_per_booking.md
+        verifier: model
+        model_checks:
+          rules:
+            - {type: columns, table: booking_payments, columns: [booking_id, payments, received_vnd]}
+            - {type: unique, table: booking_payments, columns: [booking_id]}
+            - {type: no_rows, name: "every booking has a row", sql: "SELECT id FROM app.bookings WHERE id NOT IN (SELECT booking_id FROM booking_payments) ORDER BY id", message: "Start FROM app.bookings and LEFT JOIN the payments."}
+            - {type: matches, name: "payments and money per booking", sql: "SELECT booking_id, payments, received_vnd FROM booking_payments", message: "A booking with no payment has 0 in both columns."}
+
+      - id: booking_nights
+        title: "Bookings: one row per night"
+        type: exercise
+        lesson:   lessons/stage1/choosing_grain.html
+        exercise: exercises/stage1/booking_nights.sql
+        original: originals/stage1/booking_nights.sql
+        hints:    hints/stage1/booking_nights.md
+        verifier: model
+        quiz: quiz/stage1.yaml
+        model_checks:
+          rules:
+            - {type: columns, table: booking_nights, columns: [booking_id, listing_id, night, amount_vnd]}
+            - {type: unique, table: booking_nights, columns: [booking_id, night]}
+            - {type: unique, table: booking_nights, columns: [listing_id, night], message: "A listing can be booked only once per night. The check-out day is not a night."}
+            - {type: matches, name: "the nights of a booking add up to its amount", sql: "SELECT booking_id, sum(amount_vnd) FROM booking_nights GROUP BY booking_id", message: "Divide the amount of the booking by its number of nights."}
+            - {type: matches, name: "every night", sql: "SELECT booking_id, listing_id, night, amount_vnd FROM booking_nights"}
+
+  - id: stage_2_star
+    title: "Stage 2 — Star schema"
+    items:
+      - id: facts_and_dimensions
+        title: "Facts and dimensions"
+        type: lesson
+        file: lessons/stage2/facts_and_dimensions.html
+
+      - id: classify_columns
+        title: "Sort columns into roles"
+        type: exercise
+        lesson:   lessons/stage2/facts_and_dimensions.html
+        exercise: exercises/stage2/classify_columns.sql
+        original: originals/stage2/classify_columns.sql
+        hints:    hints/stage2/classify_columns.md
+        verifier: model
+        model_checks:
+          rules:
+            - {type: unique, table: column_roles, columns: [source_column]}
+            - {type: matches, name: "numbers of the booking", sql: "SELECT source_column, lower(role) FROM column_roles WHERE source_column IN ('bookings.amount_vnd', 'bookings.nights', 'bookings.adults')", hide: true, message: "Would you add this number up over many bookings?"}
+            - {type: matches, name: "ids in the booking", sql: "SELECT source_column, lower(role) FROM column_roles WHERE source_column IN ('bookings.user_id', 'bookings.listing_id')", hide: true, message: "These columns lead to another table."}
+            - {type: matches, name: "columns of listings, cities and users", sql: "SELECT source_column, lower(role) FROM column_roles WHERE source_column NOT LIKE 'bookings.%'", hide: true, message: "These columns describe a listing or a guest, even when they hold a number."}
+
+      - id: star_schema
+        title: "The star schema"
+        type: lesson
+        file: lessons/stage2/star_schema.html
+
+      - id: dim_listing
+        title: "Build dim_listing"
+        type: exercise
+        lesson:   lessons/stage2/star_schema.html
+        exercise: exercises/stage2/dim_listing.sql
+        original: originals/stage2/dim_listing.sql
+        hints:    hints/stage2/dim_listing.md
+        verifier: model
+        model_checks:
+          rules:
+            - {type: columns, table: dim_listing, columns: [listing_id, title, room_type, nightly_price_vnd, city_name, region, country_name]}
+            - {type: unique, table: dim_listing, columns: [listing_id]}
+            - {type: matches, name: "listings with city and country", sql: "SELECT listing_id, title, room_type, nightly_price_vnd, city_name, region, country_name FROM dim_listing"}
+
+      - id: dim_guest
+        title: "Build dim_guest"
+        type: exercise
+        lesson:   lessons/stage2/star_schema.html
+        exercise: exercises/stage2/dim_guest.sql
+        original: originals/stage2/dim_guest.sql
+        hints:    hints/stage2/dim_guest.md
+        verifier: model
+        model_checks:
+          rules:
+            - {type: columns, table: dim_guest, columns: [guest_id, full_name, email, country_name, signed_up_on]}
+            - {type: unique, table: dim_guest, columns: [guest_id]}
+            - {type: no_rows, name: "every user has a row", sql: "SELECT id FROM app.users WHERE id NOT IN (SELECT guest_id FROM dim_guest) ORDER BY id", message: "A dimension lists every guest, also those who never booked."}
+            - {type: matches, name: "guests with country and sign-up day", sql: "SELECT guest_id, full_name, email, country_name, signed_up_on FROM dim_guest"}
+
+      - id: fct_bookings
+        title: "Build fct_bookings"
+        type: exercise
+        lesson:   lessons/stage2/star_schema.html
+        exercise: exercises/stage2/fct_bookings.sql
+        original: originals/stage2/fct_bookings.sql
+        hints:    hints/stage2/fct_bookings.md
+        verifier: model
+        model_checks:
+          setup: [dim_listing]
+          rules:
+            - {type: columns, table: fct_bookings, columns: [booking_id, guest_id, listing_id, booked_on, check_in_on, platform, state, nights, guests, amount_vnd]}
+            - {type: unique, table: fct_bookings, columns: [booking_id]}
+            - {type: relationship, table: fct_bookings, column: listing_id, to: dim_listing, to_column: listing_id}
+            - {type: matches, name: "no booking lost", sql: "SELECT count(*), sum(amount_vnd) FROM fct_bookings", message: "Read from app.bookings alone. An inner join to app.users drops bookings."}
+            - {type: matches, name: "every booking", sql: "SELECT booking_id, guest_id, listing_id, booked_on, check_in_on, platform, state, nights, guests, amount_vnd FROM fct_bookings"}
+
+      - id: star_question
+        title: "Ask the star a question"
+        type: exercise
+        lesson:   lessons/stage2/star_schema.html
+        exercise: exercises/stage2/star_question.sql
+        original: originals/stage2/star_question.sql
+        hints:    hints/stage2/star_question.md
+        verifier: model
+        quiz: quiz/stage2.yaml
+        model_checks:
+          setup: [dim_listing, dim_guest, fct_bookings]
+          rules:
+            - {type: columns, table: region_revenue, columns: [region, room_type, bookings, nights, revenue_vnd]}
+            - {type: unique, table: region_revenue, columns: [region, room_type]}
+            - {type: matches, name: "revenue per region and room type", sql: "SELECT region, room_type, bookings, nights, revenue_vnd FROM region_revenue", message: "Keep only bookings with state 'checked_out'."}
+
+  - id: stage_3_keys_and_dates
+    title: "Stage 3 — Keys and dates"
+    items:
+      - id: surrogate_keys
+        title: "Surrogate keys and the unknown member"
+        type: lesson
+        file: lessons/stage3/surrogate_keys.html
+
+      - id: dim_guest_keyed
+        title: "Add a surrogate key and an unknown guest"
+        type: exercise
+        lesson:   lessons/stage3/surrogate_keys.html
+        exercise: exercises/stage3/dim_guest_keyed.sql
+        original: originals/stage3/dim_guest_keyed.sql
+        hints:    hints/stage3/dim_guest_keyed.md
+        verifier: model
+        model_checks:
+          rules:
+            - {type: columns, table: dim_guest, columns: [guest_key, guest_id, full_name, country_name]}
+            - {type: unique, table: dim_guest, columns: [guest_key]}
+            - {type: matches, name: "there is one unknown guest", sql: "SELECT guest_key, guest_id, full_name, country_name FROM dim_guest WHERE guest_key = -1", message: "Add the row -1, NULL, 'Unknown', 'Unknown' with UNION ALL."}
+            - {type: matches, name: "guests", sql: "SELECT guest_id, full_name, country_name FROM dim_guest"}
+            - {type: matches, name: "keys are numbered by email", sql: "SELECT guest_key, guest_id FROM dim_guest", message: "Use row_number() OVER (ORDER BY u.email)."}
+
+      - id: fct_guest_key
+        title: "Look up keys while loading the fact"
+        type: exercise
+        lesson:   lessons/stage3/surrogate_keys.html
+        exercise: exercises/stage3/fct_guest_key.sql
+        original: originals/stage3/fct_guest_key.sql
+        hints:    hints/stage3/fct_guest_key.md
+        verifier: model
+        model_checks:
+          setup: [dim_guest_keyed, dim_listing]
+          rules:
+            - {type: columns, table: fct_bookings, columns: [booking_id, guest_key, listing_id, booked_date_key, check_in_date_key, platform, state, nights, guests, amount_vnd]}
+            - {type: unique, table: fct_bookings, columns: [booking_id]}
+            - {type: relationship, table: fct_bookings, column: guest_key, to: dim_guest, to_column: guest_key, message: "Every booking needs a guest. Use -1 when there is no match."}
+            - {type: matches, name: "each booking finds the right guest", sql: "SELECT f.booking_id, g.guest_id FROM fct_bookings f JOIN dim_guest g USING (guest_key)", message: "guest_key must come from dim_guest, not from app.bookings.user_id."}
+            - {type: matches, name: "the other columns", sql: "SELECT booking_id, listing_id, booked_date_key, check_in_date_key, platform, state, nights, guests, amount_vnd FROM fct_bookings"}
+
+      - id: date_dimension
+        title: "The date dimension"
+        type: lesson
+        file: lessons/stage3/date_dimension.html
+
+      - id: dim_date
+        title: "Build dim_date"
+        type: exercise
+        lesson:   lessons/stage3/date_dimension.html
+        exercise: exercises/stage3/dim_date.sql
+        original: originals/stage3/dim_date.sql
+        hints:    hints/stage3/dim_date.md
+        verifier: model
+        model_checks:
+          rules:
+            - {type: columns, table: dim_date, columns: [date_key, full_date, year, quarter, month, month_name, day_name, is_weekend]}
+            - {type: unique, table: dim_date, columns: [date_key]}
+            - {type: unique, table: dim_date, columns: [full_date]}
+            - {type: matches, name: "first day, last day, number of days", sql: "SELECT min(full_date), max(full_date), count(*) FROM dim_date", message: "range() leaves out its end date. generate_series() includes it."}
+            - {type: matches, name: "weekends", sql: "SELECT full_date, is_weekend FROM dim_date", message: "isodow() gives 6 for Saturday and 7 for Sunday."}
+            - {type: matches, name: "every column", sql: "SELECT date_key, full_date, year, quarter, month, month_name, day_name FROM dim_date"}
+
+      - id: role_playing_dates
+        title: "One date table, two roles"
+        type: exercise
+        lesson:   lessons/stage3/date_dimension.html
+        exercise: exercises/stage3/role_playing_dates.sql
+        original: originals/stage3/role_playing_dates.sql
+        hints:    hints/stage3/role_playing_dates.md
+        verifier: model
+        quiz: quiz/stage3.yaml
+        model_checks:
+          setup: [dim_guest_keyed, dim_listing, fct_guest_key, dim_date]
+          rules:
+            - {type: columns, table: weekend_starts, columns: [booked_month, starts_on_weekend, bookings]}
+            - {type: unique, table: weekend_starts, columns: [booked_month, starts_on_weekend]}
+            - {type: matches, name: "bookings per month and kind of check-in day", sql: "SELECT booked_month, starts_on_weekend, bookings FROM weekend_starts", message: "Join dim_date twice: the month from the booking date, the weekend from the check-in date."}
+
+  - id: stage_4_fan_out
+    title: "Stage 4 — Fan-out and double counting"
+    items:
+      - id: fan_out
+        title: "Fan-out: when a join repeats your numbers"
+        type: lesson
+        file: lessons/stage4/fan_out.html
+
+      - id: fix_the_total
+        title: "Fix a report that counts twice"
+        type: exercise
+        lesson:   lessons/stage4/fan_out.html
+        exercise: exercises/stage4/fix_the_total.sql
+        original: originals/stage4/fix_the_total.sql
+        hints:    hints/stage4/fix_the_total.md
+        verifier: model
+        model_checks:
+          setup: [dim_guest_keyed, dim_listing, fct_guest_key, dim_date]
+          rules:
+            - {type: columns, table: platform_money, columns: [platform, booked_vnd, received_vnd]}
+            - {type: unique, table: platform_money, columns: [platform]}
+            - {type: matches, name: "money booked per platform", sql: "SELECT platform, booked_vnd FROM platform_money", message: "Each booking must be counted exactly once. Sum the payments per booking before you join."}
+            - {type: matches, name: "money received per platform", sql: "SELECT platform, received_vnd FROM platform_money"}
+
+      - id: two_facts
+        title: "Two facts in one report"
+        type: exercise
+        lesson:   lessons/stage4/fan_out.html
+        exercise: exercises/stage4/two_facts.sql
+        original: originals/stage4/two_facts.sql
+        hints:    hints/stage4/two_facts.md
+        verifier: model
+        model_checks:
+          setup: [dim_guest_keyed, dim_listing, fct_guest_key, dim_date]
+          rules:
+            - {type: columns, table: listing_activity, columns: [listing_id, title, bookings, booked_vnd, tickets]}
+            - {type: unique, table: listing_activity, columns: [listing_id]}
+            - {type: matches, name: "totals", sql: "SELECT sum(bookings), sum(booked_vnd), sum(tickets) FROM listing_activity", message: "Aggregate bookings and tickets apart from each other, then join."}
+            - {type: matches, name: "every listing", sql: "SELECT listing_id, title, bookings, booked_vnd, tickets FROM listing_activity", message: "A listing with no bookings or tickets shows 0, not NULL."}
+
+      - id: safe_aggregation
+        title: "Numbers you can add, and numbers you cannot"
+        type: lesson
+        file: lessons/stage4/safe_aggregation.html
+
+      - id: rate_per_night
+        title: "An average that is right"
+        type: exercise
+        lesson:   lessons/stage4/safe_aggregation.html
+        exercise: exercises/stage4/rate_per_night.sql
+        original: originals/stage4/rate_per_night.sql
+        hints:    hints/stage4/rate_per_night.md
+        verifier: model
+        quiz: quiz/stage4.yaml
+        model_checks:
+          setup: [dim_guest_keyed, dim_listing, fct_guest_key, dim_date]
+          rules:
+            - {type: columns, table: room_type_rates, columns: [room_type, vnd_per_night, guests]}
+            - {type: unique, table: room_type_rates, columns: [room_type]}
+            - {type: matches, name: "price per night", sql: "SELECT room_type, round(vnd_per_night) FROM room_type_rates", message: "Divide the total amount by the total nights. Keep the bookings of unknown guests."}
+            - {type: matches, name: "different guests", sql: "SELECT room_type, guests FROM room_type_rates", message: "Count DISTINCT guests, without guest_key -1."}
+
+  - id: stage_5_changing_dimensions
+    title: "Stage 5 — Changing dimensions"
+    items:
+      - id: scd_types
+        title: "When a dimension changes"
+        type: lesson
+        file: lessons/stage5/scd_types.html
+
+      - id: scd_type1
+        title: "Type 1: overwrite and add"
+        type: exercise
+        lesson:   lessons/stage5/scd_types.html
+        exercise: exercises/stage5/scd_type1.sql
+        original: originals/stage5/scd_type1.sql
+        hints:    hints/stage5/scd_type1.md
+        verifier: model
+        model_checks:
+          setup: [dim_listing]
+          rules:
+            - {type: unique, table: dim_listing, columns: [listing_id], message: "Insert only listings that are not in the table yet."}
+            - {type: matches, name: "dim_listing shows the new export", sql: "SELECT listing_id, title, room_type, nightly_price_vnd, city_name, region, country_name FROM dim_listing"}
+            - {type: rerun}
+            - {type: unique, table: dim_listing, columns: [listing_id], message: "Insert only listings that are not in the table yet."}
+            - {type: matches, name: "dim_listing shows the new export", sql: "SELECT listing_id, title, room_type, nightly_price_vnd, city_name, region, country_name FROM dim_listing"}
+
+      - id: scd_type2
+        title: "Type 2: rows with a lifetime"
+        type: lesson
+        file: lessons/stage5/scd_type2.html
+
+      - id: scd2_build
+        title: "Build a history table"
+        type: exercise
+        lesson:   lessons/stage5/scd_type2.html
+        exercise: exercises/stage5/scd2_build.sql
+        original: originals/stage5/scd2_build.sql
+        hints:    hints/stage5/scd2_build.md
+        verifier: model
+        model_checks:
+          rules:
+            - {type: columns, table: dim_listing_history, columns: [listing_key, listing_id, title, city_name, region, room_type, nightly_price_vnd, valid_from, valid_to, is_current]}
+            - {type: unique, table: dim_listing_history, columns: [listing_key]}
+            - {type: unique, table: dim_listing_history, columns: [listing_id, valid_from]}
+            - {type: no_rows, name: "valid_to is never NULL", sql: "SELECT listing_id, valid_from FROM dim_listing_history WHERE valid_to IS NULL ORDER BY ALL", message: "Use DATE '9999-12-31' for the latest version."}
+            - {type: no_rows, name: "one current version per listing", sql: "SELECT listing_id, count(*) FILTER (WHERE is_current) FROM dim_listing_history GROUP BY listing_id HAVING count(*) FILTER (WHERE is_current) <> 1 ORDER BY ALL"}
+            - {type: no_rows, name: "each version ends on the day the next one starts", sql: "SELECT listing_id, valid_to, next_from FROM (SELECT *, lead(valid_from) OVER (PARTITION BY listing_id ORDER BY valid_from) AS next_from FROM dim_listing_history) WHERE next_from <> valid_to ORDER BY ALL", message: "valid_to is the start of the next version, not the day before it."}
+            - {type: matches, name: "every version", sql: "SELECT listing_id, title, city_name, region, room_type, nightly_price_vnd, valid_from, valid_to, is_current FROM dim_listing_history"}
+
+      - id: open_ended
+        title: "A history table with NULL ends"
+        type: exercise
+        lesson:   lessons/stage5/scd_type2.html
+        exercise: exercises/stage5/open_ended.sql
+        original: originals/stage5/open_ended.sql
+        hints:    hints/stage5/open_ended.md
+        verifier: model
+        quiz: quiz/stage5.yaml
+        model_checks:
+          rules:
+            - {type: columns, table: prices_on_2020_03_01, columns: [listing_id, room_type, nightly_price_vnd]}
+            - {type: unique, table: prices_on_2020_03_01, columns: [listing_id], message: "On the day of a change only the new version is valid. BETWEEN finds both."}
+            - {type: no_rows, name: "every listing has a price", sql: "SELECT id FROM app.listings WHERE id NOT IN (SELECT listing_id FROM prices_on_2020_03_01) ORDER BY id", message: "A version with NULL in valid_to is still valid."}
+            - {type: matches, name: "the versions valid on 2020-03-01", sql: "SELECT listing_id, room_type, nightly_price_vnd FROM prices_on_2020_03_01"}
+
+  - id: stage_6_history
+    title: "Stage 6 — Using and loading history"
+    items:
+      - id: as_of_joins
+        title: "Join a fact to the right version"
+        type: lesson
+        file: lessons/stage6/as_of_joins.html
+
+      - id: point_in_time
+        title: "Look up the version at booking time"
+        type: exercise
+        lesson:   lessons/stage6/as_of_joins.html
+        exercise: exercises/stage6/point_in_time.sql
+        original: originals/stage6/point_in_time.sql
+        hints:    hints/stage6/point_in_time.md
+        verifier: model
+        model_checks:
+          setup: [dim_guest_keyed, dim_date, scd2_build]
+          rules:
+            - {type: columns, table: fct_bookings, columns: [booking_id, guest_key, listing_key, booked_date_key, check_in_date_key, platform, state, nights, amount_vnd]}
+            - {type: unique, table: fct_bookings, columns: [booking_id], message: "Match one version: the booking day is on or after valid_from and before valid_to."}
+            - {type: relationship, table: fct_bookings, column: guest_key, to: dim_guest, to_column: guest_key}
+            - {type: relationship, table: fct_bookings, column: listing_key, to: dim_listing_history, to_column: listing_key}
+            - {type: relationship, table: fct_bookings, column: booked_date_key, to: dim_date, to_column: date_key}
+            - {type: relationship, table: fct_bookings, column: check_in_date_key, to: dim_date, to_column: date_key}
+            - {type: matches, name: "no booking lost or repeated", sql: "SELECT count(*), sum(amount_vnd) FROM fct_bookings"}
+            - {type: no_rows, name: "nights x price of the version = amount", sql: "SELECT f.booking_id, f.nights, h.nightly_price_vnd, f.amount_vnd FROM fct_bookings f JOIN dim_listing_history h USING (listing_key) WHERE f.nights * h.nightly_price_vnd <> f.amount_vnd ORDER BY ALL", message: "Match one version: the booking day is on or after valid_from and before valid_to."}
+            - {type: matches, name: "each booking finds its guest and version", sql: "SELECT f.booking_id, g.guest_id, h.listing_id, h.valid_from FROM fct_bookings f JOIN dim_guest g USING (guest_key) JOIN dim_listing_history h USING (listing_key)"}
+            - {type: matches, name: "the other columns", sql: "SELECT booking_id, booked_date_key, check_in_date_key, platform, state, nights, amount_vnd FROM fct_bookings"}
+
+      - id: as_was_as_is
+        title: "As it was, as it is"
+        type: exercise
+        lesson:   lessons/stage6/as_of_joins.html
+        exercise: exercises/stage6/as_was_as_is.sql
+        original: originals/stage6/as_was_as_is.sql
+        hints:    hints/stage6/as_was_as_is.md
+        verifier: model
+        model_checks:
+          setup: [dim_guest_keyed, dim_date, scd2_build, point_in_time]
+          rules:
+            - {type: columns, table: room_type_revenue, columns: [room_type_when_booked, room_type_now, revenue_vnd]}
+            - {type: unique, table: room_type_revenue, columns: [room_type_when_booked, room_type_now]}
+            - {type: matches, name: "total revenue", sql: "SELECT sum(revenue_vnd) FROM room_type_revenue", message: "Join only the current version of each listing, or money is counted once per version."}
+            - {type: matches, name: "revenue by old and current room type", sql: "SELECT room_type_when_booked, room_type_now, revenue_vnd FROM room_type_revenue", message: "Take room_type_now from the current version of the same listing_id."}
+
+      - id: loading_history
+        title: "Load new versions every day"
+        type: lesson
+        file: lessons/stage6/loading_history.html
+
+      - id: scd2_load
+        title: "Load one day of changes"
+        type: exercise
+        lesson:   lessons/stage6/loading_history.html
+        exercise: exercises/stage6/scd2_load.sql
+        original: originals/stage6/scd2_load.sql
+        hints:    hints/stage6/scd2_load.md
+        verifier: model
+        model_checks:
+          setup: [scd2_build]
+          rules:
+            - {type: unique, table: dim_listing_history, columns: [listing_key]}
+            - {type: no_rows, name: "one current version per listing", sql: "SELECT listing_id, count(*) FILTER (WHERE is_current) FROM dim_listing_history GROUP BY listing_id HAVING count(*) FILTER (WHERE is_current) <> 1 ORDER BY ALL", message: "Close the old version before you insert the new one."}
+            - {type: matches, name: "old versions keep their keys", sql: "SELECT listing_key, listing_id, valid_from FROM dim_listing_history WHERE valid_from < DATE '2020-07-01'"}
+            - {type: matches, name: "every version", sql: "SELECT listing_id, title, city_name, region, room_type, nightly_price_vnd, valid_from, valid_to, is_current FROM dim_listing_history", message: "Only changed and new listings get a new row."}
+            - {type: rerun}
+            - {type: unique, table: dim_listing_history, columns: [listing_key]}
+            - {type: matches, name: "every version", sql: "SELECT listing_id, title, city_name, region, room_type, nightly_price_vnd, valid_from, valid_to, is_current FROM dim_listing_history", message: "A second run must change nothing."}
+
+      - id: scd2_audit
+        title: "Find what is wrong in a history table"
+        type: exercise
+        lesson:   lessons/stage6/loading_history.html
+        exercise: exercises/stage6/scd2_audit.sql
+        original: originals/stage6/scd2_audit.sql
+        hints:    hints/stage6/scd2_audit.md
+        verifier: model
+        quiz: quiz/stage6.yaml
+        model_checks:
+          rules:
+            - {type: columns, table: history_problems, columns: [listing_id, problem]}
+            - {type: unique, table: history_problems, columns: [listing_id, problem]}
+            - {type: matches, name: "problem: overlap", sql: "SELECT listing_id FROM history_problems WHERE problem = 'overlap'", hide: true}
+            - {type: matches, name: "problem: gap", sql: "SELECT listing_id FROM history_problems WHERE problem = 'gap'", hide: true}
+            - {type: matches, name: "problem: two current", sql: "SELECT listing_id FROM history_problems WHERE problem = 'two current'", hide: true}
+            - {type: no_rows, name: "no other problem names", sql: "SELECT DISTINCT problem FROM history_problems WHERE problem NOT IN ('overlap', 'gap', 'two current') ORDER BY ALL"}
+
+  - id: stage_7_fact_types
+    title: "Stage 7 — Three kinds of fact table"
+    items:
+      - id: snapshots
+        title: "Transactions and periodic snapshots"
+        type: lesson
+        file: lessons/stage7/snapshots.html
+
+      - id: fct_listing_month
+        title: "Build a monthly snapshot"
+        type: exercise
+        lesson:   lessons/stage7/snapshots.html
+        exercise: exercises/stage7/fct_listing_month.sql
+        original: originals/stage7/fct_listing_month.sql
+        hints:    hints/stage7/fct_listing_month.md
+        verifier: model
+        model_checks:
+          setup: [booking_nights, dim_listing, dim_date]
+          rules:
+            - {type: columns, table: fct_listing_month, columns: [month_start, listing_id, nights_booked, reviews_to_date]}
+            - {type: unique, table: fct_listing_month, columns: [month_start, listing_id]}
+            - {type: no_rows, name: "every listing has a row in every month", sql: "SELECT d.full_date, l.listing_id FROM dim_date d CROSS JOIN dim_listing l WHERE d.year = 2020 AND d.month <= 6 AND day(d.full_date) = 1 AND NOT EXISTS (SELECT 1 FROM fct_listing_month f WHERE f.month_start = d.full_date AND f.listing_id = l.listing_id) ORDER BY ALL", message: "CROSS JOIN the months with dim_listing first."}
+            - {type: matches, name: "nights booked", sql: "SELECT month_start, listing_id, nights_booked FROM fct_listing_month", message: "A month with no nights shows 0."}
+            - {type: matches, name: "reviews to date", sql: "SELECT month_start, listing_id, reviews_to_date FROM fct_listing_month", message: "Count all reviews written before the next month starts, from earlier months too."}
+
+      - id: semi_additive
+        title: "Sum over listings, not over months"
+        type: exercise
+        lesson:   lessons/stage7/snapshots.html
+        exercise: exercises/stage7/semi_additive.sql
+        original: originals/stage7/semi_additive.sql
+        hints:    hints/stage7/semi_additive.md
+        verifier: model
+        model_checks:
+          setup: [booking_nights, dim_listing, dim_date, fct_listing_month]
+          rules:
+            - {type: columns, table: quarter_report, columns: [quarter, nights_booked, reviews_to_date]}
+            - {type: unique, table: quarter_report, columns: [quarter]}
+            - {type: matches, name: "nights per quarter", sql: "SELECT quarter, nights_booked FROM quarter_report"}
+            - {type: matches, name: "reviews at the end of the quarter", sql: "SELECT quarter, reviews_to_date FROM quarter_report", message: "Add up the listings for the last month of the quarter only."}
+
+      - id: accumulating_snapshots
+        title: "Accumulating snapshots"
+        type: lesson
+        file: lessons/stage7/accumulating_snapshots.html
+
+      - id: fct_booking_lifecycle
+        title: "Build an accumulating snapshot"
+        type: exercise
+        lesson:   lessons/stage7/accumulating_snapshots.html
+        exercise: exercises/stage7/fct_booking_lifecycle.sql
+        original: originals/stage7/fct_booking_lifecycle.sql
+        hints:    hints/stage7/fct_booking_lifecycle.md
+        verifier: model
+        quiz: quiz/stage7.yaml
+        model_checks:
+          rules:
+            - {type: columns, table: fct_booking_lifecycle, columns: [booking_id, booked_on, confirmed_on, checked_in_on, checked_out_on, cancelled_on, days_to_confirm]}
+            - {type: unique, table: fct_booking_lifecycle, columns: [booking_id]}
+            - {type: no_rows, name: "every booking has a row", sql: "SELECT id FROM app.bookings WHERE id NOT IN (SELECT booking_id FROM fct_booking_lifecycle) ORDER BY id", message: "Group app.booking_events by booking_id, with no join."}
+            - {type: matches, name: "the day of each step", sql: "SELECT booking_id, booked_on, confirmed_on, checked_in_on, checked_out_on, cancelled_on FROM fct_booking_lifecycle", message: "When an event was saved twice, the first one counts."}
+            - {type: matches, name: "days to confirm", sql: "SELECT booking_id, days_to_confirm FROM fct_booking_lifecycle"}
+
+  - id: stage_8_conformed_and_bridges
+    title: "Stage 8 — Conformed dimensions and bridges"
+    items:
+      - id: conformed_dimensions
+        title: "Conformed dimensions"
+        type: lesson
+        file: lessons/stage8/conformed_dimensions.html
+
+      - id: fct_tickets
+        title: "A second fact table"
+        type: exercise
+        lesson:   lessons/stage8/conformed_dimensions.html
+        exercise: exercises/stage8/fct_tickets.sql
+        original: originals/stage8/fct_tickets.sql
+        hints:    hints/stage8/fct_tickets.md
+        verifier: model
+        model_checks:
+          setup: [dim_guest_keyed, dim_date, scd2_build]
+          rules:
+            - {type: columns, table: fct_tickets, columns: [ticket_id, guest_key, listing_key, opened_date_key, topic]}
+            - {type: unique, table: fct_tickets, columns: [ticket_id]}
+            - {type: relationship, table: fct_tickets, column: guest_key, to: dim_guest, to_column: guest_key}
+            - {type: relationship, table: fct_tickets, column: listing_key, to: dim_listing_history, to_column: listing_key}
+            - {type: relationship, table: fct_tickets, column: opened_date_key, to: dim_date, to_column: date_key}
+            - {type: matches, name: "each ticket finds its guest and version", sql: "SELECT f.ticket_id, g.guest_id, h.listing_id, h.valid_from FROM fct_tickets f JOIN dim_guest g USING (guest_key) JOIN dim_listing_history h USING (listing_key)", message: "Look the keys up in dim_guest and dim_listing_history, for the day the ticket was opened."}
+            - {type: matches, name: "date and topic", sql: "SELECT ticket_id, opened_date_key, topic FROM fct_tickets"}
+
+      - id: drill_across
+        title: "Two facts, one report"
+        type: exercise
+        lesson:   lessons/stage8/conformed_dimensions.html
+        exercise: exercises/stage8/drill_across.sql
+        original: originals/stage8/drill_across.sql
+        hints:    hints/stage8/drill_across.md
+        verifier: model
+        model_checks:
+          setup: [dim_guest_keyed, dim_date, scd2_build, point_in_time, fct_tickets]
+          rules:
+            - {type: columns, table: city_support, columns: [city_name, month, bookings, tickets, tickets_per_booking]}
+            - {type: unique, table: city_support, columns: [city_name, month]}
+            - {type: matches, name: "totals", sql: "SELECT sum(bookings), sum(tickets) FROM city_support", message: "Summarize each fact first, then FULL JOIN the two results."}
+            - {type: matches, name: "every city and month", sql: "SELECT city_name, month, bookings, tickets, round(tickets_per_booking, 4) FROM city_support"}
+
+      - id: bridge_tables
+        title: "Bridge tables"
+        type: lesson
+        file: lessons/stage8/bridge_tables.html
+
+      - id: bridge_amenities
+        title: "Revenue by amenity"
+        type: exercise
+        lesson:   lessons/stage8/bridge_tables.html
+        exercise: exercises/stage8/bridge_amenities.sql
+        original: originals/stage8/bridge_amenities.sql
+        hints:    hints/stage8/bridge_amenities.md
+        verifier: model
+        model_checks:
+          setup: [dim_guest_keyed, dim_date, scd2_build, point_in_time]
+          rules:
+            - {type: columns, table: amenity_revenue, columns: [amenity_name, revenue_vnd]}
+            - {type: unique, table: amenity_revenue, columns: [amenity_name]}
+            - {type: matches, name: "revenue per amenity", sql: "SELECT amenity_name, revenue_vnd FROM amenity_revenue"}
+            - {type: columns, table: wifi_or_pool, columns: [revenue_vnd]}
+            - {type: matches, name: "revenue of listings with wifi or a pool", sql: "SELECT revenue_vnd FROM wifi_or_pool", message: "Count each booking once: test the bridge with EXISTS or IN."}
+
+      - id: bridge_hosts
+        title: "Share revenue between hosts"
+        type: exercise
+        lesson:   lessons/stage8/bridge_tables.html
+        exercise: exercises/stage8/bridge_hosts.sql
+        original: originals/stage8/bridge_hosts.sql
+        hints:    hints/stage8/bridge_hosts.md
+        verifier: model
+        quiz: quiz/stage8.yaml
+        model_checks:
+          setup: [dim_guest_keyed, dim_date, scd2_build, point_in_time]
+          rules:
+            - {type: columns, table: bridge_listing_host, columns: [listing_id, host_id, weight]}
+            - {type: unique, table: bridge_listing_host, columns: [listing_id, host_id]}
+            - {type: no_rows, name: "the weights of each listing add up to 1", sql: "SELECT listing_id, round(sum(weight), 6) FROM bridge_listing_host GROUP BY listing_id HAVING round(sum(weight), 6) <> 1 ORDER BY ALL", message: "weight is share_pct / 100."}
+            - {type: matches, name: "weight of each host", sql: "SELECT listing_id, host_id, round(weight, 6) FROM bridge_listing_host"}
+            - {type: columns, table: host_revenue, columns: [host_name, revenue_vnd]}
+            - {type: unique, table: host_revenue, columns: [host_name]}
+            - {type: matches, name: "total revenue of all hosts", sql: "SELECT round(sum(revenue_vnd)) FROM host_revenue", message: "Multiply each amount by the weight before you add it up."}
+            - {type: matches, name: "revenue per host", sql: "SELECT host_name, round(revenue_vnd) FROM host_revenue"}
+
+  - id: stage_9_final
+    title: "Stage 9 — One big table and a final build"
+    items:
+      - id: one_big_table
+        title: "When one big table is fine"
+        type: lesson
+        file: lessons/stage9/one_big_table.html
+
+      - id: obt_bookings
+        title: "Build one big table"
+        type: exercise
+        lesson:   lessons/stage9/one_big_table.html
+        exercise: exercises/stage9/obt_bookings.sql
+        original: originals/stage9/obt_bookings.sql
+        hints:    hints/stage9/obt_bookings.md
+        verifier: model
+        model_checks:
+          setup: [dim_guest_keyed, dim_date, scd2_build, point_in_time]
+          rules:
+            - {type: columns, table: obt_bookings, columns: [booking_id, booked_on, booked_month_name, check_in_on, guest_country, city_name, region, room_type, platform, state, nights, amount_vnd]}
+            - {type: unique, table: obt_bookings, columns: [booking_id]}
+            - {type: matches, name: "no booking lost or repeated", sql: "SELECT count(*), sum(amount_vnd) FROM obt_bookings", message: "Join each dimension on its key only."}
+            - {type: matches, name: "every booking", sql: "SELECT booking_id, booked_on, booked_month_name, check_in_on, guest_country, city_name, region, room_type, platform, state, nights, amount_vnd FROM obt_bookings"}
+
+      - id: obt_blind_spot
+        title: "What the big table cannot see"
+        type: exercise
+        lesson:   lessons/stage9/one_big_table.html
+        exercise: exercises/stage9/obt_blind_spot.sql
+        original: originals/stage9/obt_blind_spot.sql
+        hints:    hints/stage9/obt_blind_spot.md
+        verifier: model
+        model_checks:
+          setup: [dim_guest_keyed, dim_date, scd2_build, point_in_time, obt_bookings]
+          rules:
+            - {type: columns, table: listings_per_city, columns: [city_name, listings, never_booked]}
+            - {type: unique, table: listings_per_city, columns: [city_name]}
+            - {type: matches, name: "listings per city", sql: "SELECT city_name, listings FROM listings_per_city", message: "Count the current rows of dim_listing_history."}
+            - {type: matches, name: "listings without a booking", sql: "SELECT city_name, never_booked FROM listings_per_city", message: "A listing counts as booked when any of its versions has a booking."}
+
+      - id: design_process
+        title: "Design a model in four steps"
+        type: lesson
+        file: lessons/stage9/design_process.html
+
+      - id: fct_reviews
+        title: "Final build: the reviews fact"
+        type: exercise
+        lesson:   lessons/stage9/design_process.html
+        exercise: exercises/stage9/fct_reviews.sql
+        original: originals/stage9/fct_reviews.sql
+        hints:    hints/stage9/fct_reviews.md
+        verifier: model
+        model_checks:
+          setup: [dim_guest_keyed, dim_date, scd2_build, point_in_time]
+          rules:
+            - {type: columns, table: fct_reviews, columns: [review_id, booking_id, guest_key, listing_key, reviewed_date_key, rating]}
+            - {type: unique, table: fct_reviews, columns: [review_id]}
+            - {type: unique, table: fct_reviews, columns: [booking_id]}
+            - {type: relationship, table: fct_reviews, column: guest_key, to: dim_guest, to_column: guest_key}
+            - {type: relationship, table: fct_reviews, column: listing_key, to: dim_listing_history, to_column: listing_key}
+            - {type: relationship, table: fct_reviews, column: reviewed_date_key, to: dim_date, to_column: date_key}
+            - {type: matches, name: "each review finds its guest and version", sql: "SELECT f.review_id, g.guest_id, h.listing_id, h.valid_from FROM fct_reviews f JOIN dim_guest g USING (guest_key) JOIN dim_listing_history h USING (listing_key)", message: "Take both keys from fct_bookings: the version that was booked."}
+            - {type: matches, name: "date and rating", sql: "SELECT review_id, booking_id, reviewed_date_key, rating FROM fct_reviews"}
+
+      - id: final_report
+        title: "Final build: the report"
+        type: exercise
+        lesson:   lessons/stage9/design_process.html
+        exercise: exercises/stage9/final_report.sql
+        original: originals/stage9/final_report.sql
+        hints:    hints/stage9/final_report.md
+        verifier: model
+        quiz: quiz/stage9.yaml
+        model_checks:
+          setup: [dim_guest_keyed, dim_date, scd2_build, point_in_time, fct_tickets, fct_reviews]
+          rules:
+            - {type: columns, table: region_report, columns: [region, stays, revenue_vnd, reviews, avg_rating, review_rate, tickets]}
+            - {type: unique, table: region_report, columns: [region]}
+            - {type: matches, name: "stays and revenue", sql: "SELECT region, stays, revenue_vnd FROM region_report", message: "Aggregate fct_bookings alone, with state 'checked_out'."}
+            - {type: matches, name: "reviews and average rating", sql: "SELECT region, reviews, round(avg_rating, 2) FROM region_report", message: "Aggregate fct_reviews alone."}
+            - {type: matches, name: "review rate", sql: "SELECT region, round(review_rate, 4) FROM region_report", message: "Reviews divided by stays."}
+            - {type: matches, name: "tickets", sql: "SELECT region, tickets FROM region_report", message: "Aggregate fct_tickets alone."}

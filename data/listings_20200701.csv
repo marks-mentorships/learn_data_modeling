@@ -1,0 +1,26 @@
+id,title,city_id,room_type,nightly_price_vnd,created_on
+1,Old Quarter Loft,1,shared room,1800000,2019-10-22
+2,Lake View Studio,1,entire home,1400000,2019-10-09
+3,Garden House,5,private room,1250000,2019-10-11
+4,Quiet Attic,1,entire home,1550000,2019-10-28
+5,Riverside Room,3,entire home,700000,2019-10-20
+6,Cozy Studio,1,entire home,1000000,2019-10-07
+7,Bamboo Villa,3,entire home,1500000,2019-10-09
+8,Train Street Flat,1,entire home,900000,2019-10-26
+9,Beach Cabin,2,private room,450000,2019-10-08
+10,Lantern House,3,entire home,1950000,2019-10-28
+11,Pine Hill Lodge,5,entire home,350000,2019-10-11
+12,Cozy Studio,4,entire home,750000,2019-10-30
+13,Market Corner,4,private room,1100000,2019-10-11
+14,Sunrise Suite,2,entire home,1950000,2019-10-08
+15,Rooftop Nest,4,entire home,900000,2019-10-15
+16,Rice Field Stay,3,shared room,1550000,2019-10-14
+17,Marina Flat,6,private room,550000,2019-10-28
+18,Tiny Courtyard,1,private room,1400000,2019-10-24
+19,Balcony Room,4,private room,1400000,2019-10-22
+20,Flower Valley Home,5,private room,1350000,2019-10-30
+21,Canal House,4,private room,1200000,2019-10-14
+22,Merlion Loft,6,entire home,450000,2019-10-31
+23,Hidden Alley,1,entire home,1250000,2019-10-23
+24,Blue Door,2,shared room,1500000,2019-10-23
+25,Lotus Pond House,3,entire home,900000,2020-07-01

@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.DS_Store
+
+# Per-machine learner state: never committed
+progress.txt
+curriculum.html
+playground/
+node_modules/
+build/

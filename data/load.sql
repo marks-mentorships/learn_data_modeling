@@ -1,0 +1,33 @@
+-- Loads data/*.csv into the schema `app`. Paths are relative to the course root.
+CREATE SCHEMA app;
+CREATE TABLE app.countries (country_code VARCHAR, country_name VARCHAR);
+CREATE TABLE app.cities (id INTEGER, city_name VARCHAR, region VARCHAR, country_code VARCHAR);
+CREATE TABLE app.hosts (id INTEGER, host_name VARCHAR, joined_on DATE);
+CREATE TABLE app.users (id INTEGER, full_name VARCHAR, email VARCHAR, country_code VARCHAR, signed_up_at TIMESTAMP);
+CREATE TABLE app.listings (id INTEGER, title VARCHAR, city_id INTEGER, room_type VARCHAR, nightly_price_vnd BIGINT, created_on DATE);
+CREATE TABLE app.listings_20200701 (id INTEGER, title VARCHAR, city_id INTEGER, room_type VARCHAR, nightly_price_vnd BIGINT, created_on DATE);
+CREATE TABLE app.listing_changes (id INTEGER, listing_id INTEGER, changed_on DATE, room_type VARCHAR, nightly_price_vnd BIGINT);
+CREATE TABLE app.listing_hosts (listing_id INTEGER, host_id INTEGER, share_pct INTEGER);
+CREATE TABLE app.amenities (id INTEGER, amenity_name VARCHAR);
+CREATE TABLE app.listing_amenities (listing_id INTEGER, amenity_id INTEGER);
+CREATE TABLE app.bookings (id INTEGER, user_id INTEGER, listing_id INTEGER, created_at TIMESTAMP, check_in DATE, nights INTEGER,
+  adults INTEGER, children INTEGER, babies INTEGER, platform VARCHAR, state VARCHAR, amount_vnd BIGINT);
+CREATE TABLE app.payments (id INTEGER, booking_id INTEGER, paid_at TIMESTAMP, amount_vnd BIGINT, kind VARCHAR);
+CREATE TABLE app.booking_events (id INTEGER, booking_id INTEGER, event VARCHAR, happened_at TIMESTAMP);
+CREATE TABLE app.reviews (id INTEGER, booking_id INTEGER, rating INTEGER, created_at TIMESTAMP);
+CREATE TABLE app.tickets (id INTEGER, user_id INTEGER, listing_id INTEGER, opened_at TIMESTAMP, topic VARCHAR);
+COPY app.countries FROM 'data/countries.csv' (HEADER);
+COPY app.cities FROM 'data/cities.csv' (HEADER);
+COPY app.hosts FROM 'data/hosts.csv' (HEADER);
+COPY app.users FROM 'data/users.csv' (HEADER);
+COPY app.listings FROM 'data/listings.csv' (HEADER);
+COPY app.listings_20200701 FROM 'data/listings_20200701.csv' (HEADER);
+COPY app.listing_changes FROM 'data/listing_changes.csv' (HEADER);
+COPY app.listing_hosts FROM 'data/listing_hosts.csv' (HEADER);
+COPY app.amenities FROM 'data/amenities.csv' (HEADER);
+COPY app.listing_amenities FROM 'data/listing_amenities.csv' (HEADER);
+COPY app.bookings FROM 'data/bookings.csv' (HEADER);
+COPY app.payments FROM 'data/payments.csv' (HEADER);
+COPY app.booking_events FROM 'data/booking_events.csv' (HEADER);
+COPY app.reviews FROM 'data/reviews.csv' (HEADER);
+COPY app.tickets FROM 'data/tickets.csv' (HEADER);
