@@ -160,14 +160,14 @@ Because `setup` runs the course's own solutions, skipping an exercise or getting
 
 **Outline.**
 1. *The app database is built for the app.* One booking is one small insert. The facts about it are spread over `bookings`, `listings`, `cities` and `countries`, so nothing is stored twice.
-2. *A question needs the opposite.* "Revenue per city" reads all bookings and joins four tables, every time, for every person who asks.
+2. *A question needs the opposite.* "Revenue per city" reads all bookings and joins three tables (four with the country name), every time, for every person who asks.
 3. *A dimensional model.* Copy the data into two kinds of table: **facts** (what happened, with numbers) and **dimensions** (who, what, where, when). Name Ralph Kimball as the author of the method. One sentence each; Stage 2 does the detail.
 4. *What you will build.* The final star: `fct_bookings` in the middle, `dim_guest`, `dim_listing_history`, `dim_date` around it.
 5. *Where modeling sits.* App database, then ingestion, then these tables, then dashboards.
 
 **Diagram.** Left, five small app tables with join lines. Right, the same data as one fact table with three dimensions around it. An arrow between them labelled "copy and rearrange".
 
-**Worked example.** Booking 44: user 5 books listing 2 on 2020-01-04. Show the row in `app.bookings`, then the three lookups needed to say "a guest from X booked a home in Hanoi". Read the real values from `data/`.
+**Worked example.** Booking 44: user 5 books listing 2 on 2020-01-04. Show the row in `app.bookings`, then the four lookups needed to say "a guest from X booked a home in Hanoi". Read the real values from `data/`.
 
 ### `meet_the_data` (lesson) The app tables and how checks work
 
@@ -442,7 +442,7 @@ UNION ALL SELECT 'booking_events', count(*), count(DISTINCT booking_id), count(*
 **Outline.**
 1. *Declare it before you write SQL.* Put it in a comment on the first line of the file: `-- one row per booking`.
 2. *Go coarser.* `GROUP BY`. Payments become one row per booking. You lose detail: you can no longer ask about one payment.
-3. *Go finer.* Split a row. A 3-night booking becomes 3 rows, one per night. Numbers must be **allocated**: 3,000,000 for 3 nights becomes 1,000,000 on each, so the total stays the same.
+3. *Go finer.* Split a row. A 3-night booking becomes 3 rows, one per night. Numbers must be **allocated**: 3,000,000 for 5 nights becomes 600,000 on each, so the total stays the same.
 4. *Pick the finest grain that the business process records.* You can always sum up later. You cannot split a sum.
 5. *Keep the rows with nothing.* A booking with no payment still needs a row with 0. Start `FROM` the table that defines the grain and `LEFT JOIN` the rest.
 6. *One grain per table.* Never mix booking rows with monthly totals.
@@ -598,8 +598,8 @@ SELECT id AS booking_id, listing_id, check_in + n::INTEGER AS night, amount_vnd 
 **Goal.** Tell a measure from a key and from a descriptive attribute.
 
 **Outline.**
-1. *A fact table records events.* One booking, one payment. Many rows, few columns: keys and numbers.
-2. *A dimension table describes things.* Guests, listings, dates. Fewer rows, more columns: text you filter and group by.
+1. *A fact table records events.* One booking, one payment. Many rows: keys and numbers.
+2. *A dimension table describes things.* Guests, listings, dates. Fewer rows: text you filter and group by. (Here the fact is not narrower than the dimensions, so do not claim it.)
 3. *Three roles for a column.* **Measure**: a number about the event that you add up. **Key**: points at a dimension. **Attribute**: describes something and is used after `GROUP BY` or in `WHERE`.
 4. *The question test.* "Revenue **by** city **for** entire homes": the words after "by" and "for" are attributes. The thing you count or sum is the measure.
 5. *A number can be an attribute.* `listings.nightly_price_vnd` describes the listing. Adding up the prices of 24 listings means nothing.
@@ -675,10 +675,11 @@ SELECT * FROM (VALUES ('bookings.amount_vnd','measure'),('bookings.nights','meas
 **Outline.**
 1. *The shape.* One fact table in the middle, one join to each dimension.
 2. *Flatten the dimension.* `listings` to `cities` to `countries` is a chain. Copy city, region and country onto the listing row. A dimension that keeps the chain is a **snowflake** schema (not the product): less repeated text, more joins.
-3. *Repeating text is fine here.* 24 listings repeat "Vietnam". Nobody edits these tables by hand; a rebuild sets every copy.
+3. *Repeating text is fine here.* 22 of the 24 listings repeat "Vietnam" (2 are in Singapore). Nobody edits these tables by hand; a rebuild sets every copy.
 4. *The query shape.* `SELECT attributes, sum(measure) FROM fact JOIN dimension USING (key) GROUP BY attributes`.
 5. *Facts keep rows as they are.* No filter on state when building the fact: cancelled bookings are facts too. The report filters.
 6. *Names.* `dim_` and `fct_`, columns named for readers (`guest_id`, not `id`).
+7. *Check the joins.* A dimension lists all its members. Row counts stay the same after each join. An inner join can lose bookings.
 
 **Diagram.** Left: the chain bookings, listings, cities, countries. Right: `fct_bookings` joined to one wide `dim_listing`, with the city, region and country columns highlighted.
 
@@ -1270,7 +1271,7 @@ WHERE d.year = 2020 AND f.state <> 'cancelled' GROUP BY ALL;
 3. *Detect it.* Compare `count(*)` before and after the join. Compare the total with the total of the fact alone.
 4. *It also hides.* Bookings with no payment vanish in an inner join, so a wrong total can look close to the right one.
 5. *`SUM(DISTINCT ...)` is not a fix.* Two different bookings with the same amount are counted once.
-6. *Two facts through one dimension.* Listing to bookings and listing to tickets, joined in one query: 20 bookings and 4 tickets make 80 rows. Also called a chasm trap.
+6. *Two facts through one dimension.* Listing to bookings and listing to tickets, joined in one query: listing 21 has 3 bookings and 3 tickets, which make 9 rows. Also called a chasm trap.
 
 **Diagram.** Booking 2 with amount 3,000,000 on the left, its two payments (900,000 and 2,100,000) on the right, and the joined result with 3,000,000 written twice, total 6,000,000, crossed out.
 
@@ -1412,7 +1413,7 @@ FROM dim_listing l LEFT JOIN fct_bookings f USING (listing_id) LEFT JOIN app.tic
 **Verifier.** `columns`, `unique` on `listing_id`, `matches` on the three totals, `matches` on all rows. The scaffold runs with 24 rows, but its totals are far too high.
 
 **Hints.**
-1. The scaffold is right for a listing with no tickets or one ticket. What happens with three?
+1. The scaffold is right for a listing with no tickets. What happens to the other numbers when a listing has three tickets? What does `tickets` count when a listing has one?
 2. Count each fact on its own first: one CTE for bookings and one for tickets, each with one row per listing. Then join both to `dim_listing`.
 3. `WITH b AS (SELECT listing_id, count(*) AS bookings, sum(amount_vnd) AS booked_vnd FROM fct_bookings GROUP BY listing_id), t AS (SELECT listing_id, count(*) AS tickets FROM app.tickets GROUP BY listing_id)`, then LEFT JOIN both and wrap each number in `coalesce(..., 0)`.
 
@@ -1428,9 +1429,9 @@ FROM dim_listing l LEFT JOIN fct_bookings f USING (listing_id) LEFT JOIN app.tic
 5. *Aggregate some rows only.* `count(*) FILTER (WHERE state = 'cancelled')` counts only the rows that pass the test, and leaves the other columns of the query alone. The next exercise and Stage 7 use it.
 6. *A checklist before you publish a number.* Say the grain. Check row counts around each join. Compare with the fact's own total.
 
-**Diagram.** Two stays: 1 night at 2,000,000 and 4 nights at 1,000,000 per night. Average of the rates 1,500,000 beside the true rate 1,200,000.
+**Diagram.** Two stays: bookings 109 and 55. The average of their two rates is 1,200,000, the true price per night is 750,000.
 
-**Worked example.** Distinct guests per month for January to March 2020, their sum, and the distinct count for the quarter. Real values: 29, 33, 47, sum 109, quarter 60 (known guests only).
+**Worked example.** Distinct guests per month for January to March 2020, their sum, and the distinct count for the quarter. Real values: 29, 33, 47, sum 109, quarter 60 (known guests only, by booking date, cancelled bookings included).
 
 ### `rate_per_night` (exercise) An average that is right
 
@@ -1520,7 +1521,7 @@ FROM fct_bookings f JOIN dim_listing l USING (listing_id) WHERE f.state = 'check
 5. *Name the others in one line.* Type 0 never changes. Type 3 keeps one previous value in an extra column.
 6. *Type 1 in SQL.* `UPDATE ... FROM` for rows that exist, then `INSERT` for new ones. Or `MERGE INTO`, which does both.
 
-**Diagram.** Listing 8 before and after 2020-02-01. Left: type 1, one row with "private room" crossed out and "entire home" written over it. Right: type 2, two rows with dates.
+**Diagram.** Listing 8 before and after 2020-02-01. Left: type 1, one row with "private room" crossed out and "entire home" written over it. Right: type 2, two rows with dates. Both as of 2020-02-01; the change on 2020-05-20 adds a third row, and the text says so.
 
 **Worked example.** The three rows of listing 8 in `app.listing_changes`: 600,000, then 700,000, then 900,000.
 
@@ -1779,7 +1780,7 @@ SELECT id AS listing_id, room_type, nightly_price_vnd FROM app.listings;
 
 **Hints.**
 1. Run the scaffold and look at which listings come back. What do the missing ones have in `valid_to`?
-2. Split `BETWEEN` into two tests: `valid_from <=` the day, and the day before `valid_to`. The second one must also accept `valid_to IS NULL`.
+2. Split `BETWEEN` into two tests: `valid_from` on or before the day, and the day earlier than `valid_to`. The second one must also accept `valid_to IS NULL`.
 3. `WHERE valid_from <= DATE '2020-03-01' AND (valid_to > DATE '2020-03-01' OR valid_to IS NULL)`. Mind the brackets around the OR.
 
 ### Quiz topics (Stage 5)
@@ -1800,7 +1801,7 @@ SELECT id AS listing_id, room_type, nightly_price_vnd FROM app.listings;
 **Goal.** Look up the version that was valid when the event happened, and choose between "as it was" and "as it is now".
 
 **Outline.**
-1. *The lookup.* Join on the natural key **and** the date: `d.listing_id = b.listing_id AND b.booked_on >= d.valid_from AND b.booked_on < d.valid_to`.
+1. *The lookup.* Join on the natural key **and** the date: `d.listing_id = b.listing_id AND b.created_at::DATE >= d.valid_from AND b.created_at::DATE < d.valid_to`.
 2. *Store the key once.* Do this while loading the fact. Reports then join on `listing_key` alone and always get the right version.
 3. *Which date?* The date of the event the fact records. Here the booking day, because the price was agreed then.
 4. *Prove it.* For every booking, `nights * nightly_price_vnd` of the version it points at must equal `amount_vnd`.
@@ -2325,10 +2326,10 @@ FROM fct_listing_month GROUP BY ALL;
 2. *Accumulating snapshot.* One row per booking, one date column per milestone. A step that has not happened is NULL. When it happens, the row is **updated**. The other two kinds of fact are only added to.
 3. *From events to columns.* `min(happened_at) FILTER (WHERE event = 'confirmed')`, grouped by booking.
 4. *Why `min`.* The app saved "confirmed" twice for 9 bookings. The first one is when it happened.
-5. *Lags as measures.* `date_diff('day', booked_on, confirmed_on)`: NULL while the step is open. `avg` skips NULLs, so an average covers finished steps only.
+5. *Lags as measures.* `date_diff('day', booked_on, confirmed_on)`: NULL when the step has not happened, yet or ever. `avg` skips NULLs, so an average covers finished steps only.
 6. *Summary table.* The three kinds of fact table: what one row is, whether rows are updated, a typical question.
 
-**Diagram.** One booking row drawn three times, on three days, with the milestone cells filling in from left to right. Beside it, a cancelled booking whose last cells stay empty.
+**Diagram.** One booking row drawn three times, on three days, with the milestone cells filling in from left to right. Beside it, a cancelled booking: `cancelled_on` is filled, the three middle cells stay empty.
 
 **Worked example.** Booking 44: its events from `app.booking_events`, then its one row in the snapshot.
 
@@ -2765,7 +2766,7 @@ JOIN bridge_listing_host x ON x.listing_id = h.listing_id JOIN app.hosts o ON o.
 1. *What it is.* The fact with all its dimension columns already joined. No joins left for the reader. Often called OBT.
 2. *Why it works today.* Column stores such as DuckDB and Snowflake read only the columns a query uses and compress repeated text well.
 3. *When it is fine.* One fact, one team, one dashboard or a spreadsheet export, rebuilt from the star each time.
-4. *When it hurts.* Things with no facts vanish (a listing nobody booked). Two facts do not fit at one grain. A type 1 correction means rebuilding every row. The same definition gets copied into several big tables.
+4. *When it hurts.* Things with no facts vanish (a listing nobody booked). Two facts do not fit at one grain. A type 1 correction means updating every stored row that repeats the value, or rebuilding. The same definition gets copied into several big tables.
 5. *Build it on top of the star.* The star holds the logic once. The big table is a view for readers.
 6. *Name the columns for readers.* `guest_country` and `city_name`, not two columns called `country_name`.
 
@@ -2840,7 +2841,7 @@ JOIN dim_guest g USING (guest_key) JOIN dim_listing_history l ON l.listing_key =
 **Verifier.** `columns`, `unique` on `booking_id`, `matches` on the row count and total, `matches` on all rows. The scaffold fails: seven columns are missing.
 
 **Hints.**
-1. Five joins or fewer, each on one key column. After each one the table must still have 400 rows.
+1. Every column you miss lives in a dimension. Add one join at a time, each on one key column. After each one the table must still have 400 rows.
 2. Join `dim_date` twice, once per date key, and `dim_guest` and `dim_listing_history` on their keys. Inner joins are safe now, because every fact has a match, even the unknown guests.
 3. `FROM fct_bookings f JOIN dim_date AS booked ON booked.date_key = f.booked_date_key JOIN dim_date AS check_in ON check_in.date_key = f.check_in_date_key JOIN dim_guest g ON g.guest_key = f.guest_key JOIN dim_listing_history l ON l.listing_key = f.listing_key`.
 

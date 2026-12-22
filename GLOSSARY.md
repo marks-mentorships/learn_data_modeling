@@ -23,10 +23,16 @@ A table that describes who, what, where or when. Its name starts with `dim_`.
 A number in a fact table that you add up or average, such as `amount_vnd`.
 
 **Attribute**:
-A column of a dimension that you filter or group by, such as `room_type`.
+A column that describes something and that you filter or group by. Most live in a dimension, such as `room_type`. Some stay on the fact, such as `platform` and `state`.
 
 **Star schema**:
 One fact table joined directly to its dimensions.
+
+**Snowflake schema**:
+A star in which a dimension keeps its chain of smaller tables, such as listings, cities and countries. It has nothing to do with the product Snowflake.
+
+**Degenerate dimension**:
+An id or label that stays in the fact table and has no dimension table of its own, such as `booking_id`.
 
 **One big table**:
 A star already joined into one wide table. Its name starts with `obt_`.

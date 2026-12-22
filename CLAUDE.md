@@ -67,7 +67,7 @@ To copy shell output into a lesson, build the database first, then use the venv'
 .venv/bin/duckdb -no-agent playground/<id>.duckdb -c ".read solutions/stageN/<id>.sql" -c "SELECT ..."
 ```
 
-The database starts with the app tables and the `setup` tables of that exercise. The `.read` line adds the exercise's own result; leave it out if you do not need it. `.tables` prints colour codes even into a pipe: remove them with `| sed $'s/\x1b\\[[0-9;]*m//g'`.
+The database starts with the app tables and the `setup` tables of that exercise. The `.read` line adds the exercise's own result; leave it out if you do not need it. `.tables` and `DESCRIBE` print colour codes even into a pipe: remove them with `| sed $'s/\x1b\\[[0-9;]*m//g'`.
 
 ## Check rules
 

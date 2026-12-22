@@ -90,7 +90,7 @@ stages:
           rules:
             - {type: columns, table: grain_checks, columns: [table_name, total_rows, distinct_keys, claim_holds]}
             - {type: unique, table: grain_checks, columns: [table_name]}
-            - {type: matches, name: "counts for each claim", sql: "SELECT table_name, total_rows, distinct_keys, claim_holds FROM grain_checks", message: "The key of booking_events is the pair (booking_id, event)."}
+            - {type: matches, name: "counts for each claim", sql: "SELECT table_name, total_rows, distinct_keys, claim_holds FROM grain_checks", message: "The claimed key of booking_events is the pair (booking_id, event)."}
 
       - id: choosing_grain
         title: "Choosing and changing a grain"
