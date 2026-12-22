@@ -62,7 +62,7 @@ Keep the course open in one terminal and your code editor next to it.
 1. Press `l` to read the lesson in your browser.
 2. Open the exercise file, for example `exercises/stage2/dim_guest.sql`. The task is written at the top. Write your SQL below it.
 3. Press `v`. The course runs your file in a new, empty database and checks your tables.
-4. If a check fails, read its message, fix the file and press `v` again. When all checks pass, press `n`.
+4. If a check fails, read its message, fix the file and press `v` again. When all checks pass, press `n`. Only then does `modeling-learn list` show the exercise as Done.
 
 A mistake in one exercise never breaks a later one. Each check starts from the course's own copy of the earlier tables.
 

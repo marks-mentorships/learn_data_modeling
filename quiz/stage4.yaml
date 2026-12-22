@@ -1,4 +1,4 @@
-topic: stage4
+topic: "Stage 4: Fan-out and double counting"
 questions:
   - id: stage4_01
     difficulty: easy

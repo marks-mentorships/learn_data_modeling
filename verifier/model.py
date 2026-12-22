@@ -76,7 +76,7 @@ def _plain(value):
     return value
 
 
-def _show(row) -> str:
+def _show(row, names=()) -> str:
     def one(v):
         if v is None:
             return "NULL"
@@ -85,6 +85,8 @@ def _show(row) -> str:
         if isinstance(v, str) and v.isdigit():
             return f"'{v}'"  # so that text '20200104' does not look like the number 20200104
         return v.isoformat(" ") if isinstance(v, datetime) else v.isoformat() if isinstance(v, date) else str(v)
+    if names:
+        return "(" + ", ".join(f"{n} = {one(v)}" for n, v in zip(names, row, strict=True)) + ")"
     return "(" + ", ".join(one(v) for v in row) + ")"
 
 
@@ -124,7 +126,10 @@ def _check_relationship(rule, con, ref):
 
 def _check_no_rows(rule, con, ref):
     rows = _rows(con, rule["sql"])
-    return rule["name"], f"{len(rows)} row(s) break this, for example {_show(rows[0])}" if rows else ""
+    if not rows:
+        return rule["name"], ""
+    names = _columns(con, f"({rule['sql']})")
+    return rule["name"], f"{len(rows)} row(s) break this, for example {_show(rows[0], names)}"
 
 
 def _check_matches(rule, con, ref):
@@ -136,8 +141,9 @@ def _check_matches(rule, con, ref):
         parts = [f"{len(missing)} of {sum(want.values())} row(s) are wrong or missing"] if missing else []
         parts += [f"{len(extra) - len(missing)} row(s) too many"] if len(extra) > len(missing) else []
         return rule["name"], "; ".join(parts)
-    parts = [f"{len(extra)} unexpected row(s), for example {_show(extra[0])}"] if extra else []
-    parts += [f"{len(missing)} expected row(s) missing, for example {_show(missing[0])}"] if missing else []
+    names = _columns(con, f"({rule['sql']})")
+    parts = [f"{len(extra)} unexpected row(s), for example {_show(extra[0], names)}"] if extra else []
+    parts += [f"{len(missing)} expected row(s) missing, for example {_show(missing[0], names)}"] if missing else []
     return rule["name"], "; ".join(parts)
 
 

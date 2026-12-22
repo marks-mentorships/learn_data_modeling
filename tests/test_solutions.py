@@ -37,3 +37,11 @@ def test_scaffold_fails_and_solution_passes(item, check):
 @pytest.mark.parametrize("item, path", WRONG, ids=lambda v: v.stem if isinstance(v, Path) else "")
 def test_wrong_answer_fails(item, path, check):
     assert not check(item, path.read_text()).passed
+
+
+def test_failure_example_names_its_columns_unless_hidden(check):
+    items = model.load_items(ROOT)
+    shown = check(items["fct_bookings"], (ROOT / "tests/wrong/fct_bookings_0.sql").read_text())
+    assert any("(bookings = " in t.message for t in shown.failed_tests), [t.message for t in shown.failed_tests]
+    hidden = check(items["classify_columns"], (ROOT / "tests/wrong/classify_columns_0.sql").read_text())
+    assert hidden.failed_tests and not any(" = " in t.message for t in hidden.failed_tests)

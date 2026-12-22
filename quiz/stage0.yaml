@@ -1,4 +1,4 @@
-topic: stage0_setup
+topic: "Stage 0: Setup"
 questions:
   - id: stage0_01
     difficulty: easy

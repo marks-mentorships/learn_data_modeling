@@ -84,26 +84,26 @@ The booking id stays in the fact table. There is nothing more to say about a boo
 
 ## Worked example: the columns of app.bookings
 
-Here are two real rows:
+`app.bookings` has 12 columns. Here are seven of them, in two real rows:
 
 ```sql
-SELECT id, user_id, listing_id, nights, adults, platform, state, amount_vnd
+SELECT id, created_at, check_in, children, babies, platform, state
 FROM app.bookings
-WHERE id IN (43, 44)
+WHERE id IN (2, 3)
 ORDER BY id;
 ```
 
 ```
-┌───────┬─────────┬────────────┬────────┬────────┬──────────┬─────────────┬────────────┐
-│  id   │ user_id │ listing_id │ nights │ adults │ platform │    state    │ amount_vnd │
-│ int32 │  int32  │   int32    │ int32  │ int32  │ varchar  │   varchar   │   int64    │
-├───────┼─────────┼────────────┼────────┼────────┼──────────┼─────────────┼────────────┤
-│    43 │      12 │          8 │      5 │      2 │ web      │ checked_out │    3000000 │
-│    44 │       5 │          2 │      1 │      2 │ web      │ checked_out │    1500000 │
-└───────┴─────────┴────────────┴────────┴────────┴──────────┴─────────────┴────────────┘
+┌───────┬─────────────────────┬────────────┬──────────┬────────┬──────────┬─────────────┐
+│  id   │     created_at      │  check_in  │ children │ babies │ platform │    state    │
+│ int32 │      timestamp      │    date    │  int32   │ int32  │ varchar  │   varchar   │
+├───────┼─────────────────────┼────────────┼──────────┼────────┼──────────┼─────────────┤
+│     2 │ 2019-11-09 10:40:00 │ 2019-12-01 │        0 │      1 │ ios      │ checked_out │
+│     3 │ 2019-11-11 22:18:00 │ 2019-11-20 │        1 │      0 │ ios      │ checked_out │
+└───────┴─────────────────────┴────────────┴──────────┴────────┴──────────┴─────────────┘
 ```
 
-Seven of the 12 columns, sorted into roles. You sort the other five in the next exercise.
+The same seven columns, sorted into roles. You sort the other five in the next exercise.
 
 | Column | Role | Why |
 |---|---|---|

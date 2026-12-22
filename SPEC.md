@@ -765,6 +765,8 @@ JOIN app.cities c ON c.id = l.city_id JOIN app.countries co USING (country_code)
 --     country_name    from app.countries
 --     signed_up_on    the DATE part of signed_up_at
 --
+-- Tip: value::DATE turns a timestamp into a date and drops the time of day.
+--
 -- Check it: press v. Expect 80 rows.
 
 -- one row per guest
@@ -835,6 +837,8 @@ FROM app.users u LEFT JOIN app.countries c USING (country_code);
 --
 --   Keep bookings whose user_id is empty or belongs to a deleted account.
 --   Stage 3 gives them a proper home.
+--
+-- Tip: value::DATE turns a timestamp into a date and drops the time of day.
 --
 -- Check it: press v. Expect 400 rows that add up to 1,306,100,000.
 
@@ -3204,7 +3208,7 @@ def _plain(value):
     return value
 
 
-def _show(row) -> str:
+def _show(row, names=()) -> str:
     def one(v):
         if v is None:
             return "NULL"
@@ -3213,6 +3217,8 @@ def _show(row) -> str:
         if isinstance(v, str) and v.isdigit():
             return f"'{v}'"  # so that text '20200104' does not look like the number 20200104
         return v.isoformat(" ") if isinstance(v, datetime) else v.isoformat() if isinstance(v, date) else str(v)
+    if names:
+        return "(" + ", ".join(f"{n} = {one(v)}" for n, v in zip(names, row, strict=True)) + ")"
     return "(" + ", ".join(one(v) for v in row) + ")"
 
 
@@ -3252,7 +3258,10 @@ def _check_relationship(rule, con, ref):
 
 def _check_no_rows(rule, con, ref):
     rows = _rows(con, rule["sql"])
-    return rule["name"], f"{len(rows)} row(s) break this, for example {_show(rows[0])}" if rows else ""
+    if not rows:
+        return rule["name"], ""
+    names = _columns(con, f"({rule['sql']})")
+    return rule["name"], f"{len(rows)} row(s) break this, for example {_show(rows[0], names)}"
 
 
 def _check_matches(rule, con, ref):
@@ -3264,8 +3273,9 @@ def _check_matches(rule, con, ref):
         parts = [f"{len(missing)} of {sum(want.values())} row(s) are wrong or missing"] if missing else []
         parts += [f"{len(extra) - len(missing)} row(s) too many"] if len(extra) > len(missing) else []
         return rule["name"], "; ".join(parts)
-    parts = [f"{len(extra)} unexpected row(s), for example {_show(extra[0])}"] if extra else []
-    parts += [f"{len(missing)} expected row(s) missing, for example {_show(missing[0])}"] if missing else []
+    names = _columns(con, f"({rule['sql']})")
+    parts = [f"{len(extra)} unexpected row(s), for example {_show(extra[0], names)}"] if extra else []
+    parts += [f"{len(missing)} expected row(s) missing, for example {_show(missing[0], names)}"] if missing else []
     return rule["name"], "; ".join(parts)
 
 
@@ -3449,4 +3459,12 @@ def test_scaffold_fails_and_solution_passes(item, check):
 @pytest.mark.parametrize("item, path", WRONG, ids=lambda v: v.stem if isinstance(v, Path) else "")
 def test_wrong_answer_fails(item, path, check):
     assert not check(item, path.read_text()).passed
+
+
+def test_failure_example_names_its_columns_unless_hidden(check):
+    items = model.load_items(ROOT)
+    shown = check(items["fct_bookings"], (ROOT / "tests/wrong/fct_bookings_0.sql").read_text())
+    assert any("(bookings = " in t.message for t in shown.failed_tests), [t.message for t in shown.failed_tests]
+    hidden = check(items["classify_columns"], (ROOT / "tests/wrong/classify_columns_0.sql").read_text())
+    assert hidden.failed_tests and not any(" = " in t.message for t in hidden.failed_tests)
 ```

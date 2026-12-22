@@ -10,6 +10,8 @@
 --     country_name    from app.countries
 --     signed_up_on    the DATE part of signed_up_at
 --
+-- Tip: value::DATE turns a timestamp into a date and drops the time of day.
+--
 -- Check it: press v. Expect 80 rows.
 
 -- one row per guest

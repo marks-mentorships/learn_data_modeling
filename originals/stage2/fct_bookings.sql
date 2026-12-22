@@ -19,6 +19,8 @@
 --   Keep bookings whose user_id is empty or belongs to a deleted account.
 --   Stage 3 gives them a proper home.
 --
+-- Tip: value::DATE turns a timestamp into a date and drops the time of day.
+--
 -- Check it: press v. Expect 400 rows that add up to 1,306,100,000.
 
 -- one row per booking

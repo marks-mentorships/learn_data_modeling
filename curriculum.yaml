@@ -72,11 +72,11 @@ stages:
         model_checks:
           rules:
             - {type: unique, table: grain_answers, columns: [table_name]}
-            - {type: matches, name: "grain of countries", sql: "SELECT array_to_string(list_sort(string_split(replace(lower(key_columns), ' ', ''), ',')), ',') FROM grain_answers WHERE table_name = 'countries'", hide: true, message: "Read app.countries again and finish the sentence: one row per ... If two columns would do, answer with the code, not the name."}
-            - {type: matches, name: "grain of listing_hosts", sql: "SELECT array_to_string(list_sort(string_split(replace(lower(key_columns), ' ', ''), ',')), ',') FROM grain_answers WHERE table_name = 'listing_hosts'", hide: true, message: "Read app.listing_hosts again and finish the sentence: one row per ..."}
-            - {type: matches, name: "grain of listing_amenities", sql: "SELECT array_to_string(list_sort(string_split(replace(lower(key_columns), ' ', ''), ',')), ',') FROM grain_answers WHERE table_name = 'listing_amenities'", hide: true, message: "Read app.listing_amenities again and finish the sentence: one row per ..."}
-            - {type: matches, name: "grain of listing_changes", sql: "SELECT array_to_string(list_sort(string_split(replace(lower(key_columns), ' ', ''), ',')), ',') FROM grain_answers WHERE table_name = 'listing_changes'", hide: true, message: "Read app.listing_changes again and finish the sentence: one row per ..."}
-            - {type: matches, name: "grain of reviews", sql: "SELECT array_to_string(list_sort(string_split(replace(lower(key_columns), ' ', ''), ',')), ',') FROM grain_answers WHERE table_name = 'reviews'", hide: true, message: "Read app.reviews again and finish the sentence: one row per ..."}
+            - {type: matches, name: "grain of countries", sql: "SELECT array_to_string(list_sort(string_split(regexp_replace(lower(key_columns), '\\s', '', 'g'), ',')), ',') FROM grain_answers WHERE table_name = 'countries'", hide: true, message: "Read app.countries again and finish the sentence: one row per ... If two columns would do, answer with the code, not the name."}
+            - {type: matches, name: "grain of listing_hosts", sql: "SELECT array_to_string(list_sort(string_split(regexp_replace(lower(key_columns), '\\s', '', 'g'), ',')), ',') FROM grain_answers WHERE table_name = 'listing_hosts'", hide: true, message: "Read app.listing_hosts again and finish the sentence: one row per ..."}
+            - {type: matches, name: "grain of listing_amenities", sql: "SELECT array_to_string(list_sort(string_split(regexp_replace(lower(key_columns), '\\s', '', 'g'), ',')), ',') FROM grain_answers WHERE table_name = 'listing_amenities'", hide: true, message: "Read app.listing_amenities again and finish the sentence: one row per ..."}
+            - {type: matches, name: "grain of listing_changes", sql: "SELECT array_to_string(list_sort(string_split(regexp_replace(lower(key_columns), '\\s', '', 'g'), ',')), ',') FROM grain_answers WHERE table_name = 'listing_changes'", hide: true, message: "Read app.listing_changes again and finish the sentence: one row per ..."}
+            - {type: matches, name: "grain of reviews", sql: "SELECT array_to_string(list_sort(string_split(regexp_replace(lower(key_columns), '\\s', '', 'g'), ',')), ',') FROM grain_answers WHERE table_name = 'reviews'", hide: true, message: "Read app.reviews again and finish the sentence: one row per ..."}
 
       - id: prove_the_grain
         title: "Test three claims about grain"
@@ -126,7 +126,7 @@ stages:
             - {type: columns, table: booking_nights, columns: [booking_id, listing_id, night, amount_vnd]}
             - {type: unique, table: booking_nights, columns: [booking_id, night]}
             - {type: unique, table: booking_nights, columns: [listing_id, night], message: "A listing can be booked only once per night. The check-out day is not a night."}
-            - {type: matches, name: "the nights of a booking add up to its amount", sql: "SELECT booking_id, sum(amount_vnd) FROM booking_nights GROUP BY booking_id", message: "Divide the amount of the booking by its number of nights."}
+            - {type: matches, name: "the nights of a booking add up to its amount", sql: "SELECT booking_id, sum(amount_vnd) AS total_vnd FROM booking_nights GROUP BY booking_id", message: "Divide the amount of the booking by its number of nights."}
             - {type: matches, name: "every night", sql: "SELECT booking_id, listing_id, night, amount_vnd FROM booking_nights"}
 
   - id: stage_2_star
@@ -200,7 +200,7 @@ stages:
             - {type: columns, table: fct_bookings, columns: [booking_id, guest_id, listing_id, booked_on, check_in_on, platform, state, nights, guests, amount_vnd]}
             - {type: unique, table: fct_bookings, columns: [booking_id]}
             - {type: relationship, table: fct_bookings, column: listing_id, to: dim_listing, to_column: listing_id}
-            - {type: matches, name: "no booking lost", sql: "SELECT count(*), sum(amount_vnd) FROM fct_bookings", message: "Read from app.bookings alone. An inner join to app.users drops bookings."}
+            - {type: matches, name: "no booking lost", sql: "SELECT count(*) AS bookings, sum(amount_vnd) AS total_vnd FROM fct_bookings", message: "Read from app.bookings alone. An inner join to app.users drops bookings."}
             - {type: matches, name: "every booking", sql: "SELECT booking_id, guest_id, listing_id, booked_on, check_in_on, platform, state, nights, guests, amount_vnd FROM fct_bookings"}
 
       - id: star_question
@@ -278,7 +278,7 @@ stages:
             - {type: columns, table: dim_date, columns: [date_key, full_date, year, quarter, month, month_name, day_name, is_weekend]}
             - {type: unique, table: dim_date, columns: [date_key]}
             - {type: unique, table: dim_date, columns: [full_date]}
-            - {type: matches, name: "first day, last day, number of days", sql: "SELECT min(full_date), max(full_date), count(*) FROM dim_date", message: "range() leaves out its end date. generate_series() includes it."}
+            - {type: matches, name: "first day, last day, number of days", sql: "SELECT min(full_date) AS first_day, max(full_date) AS last_day, count(*) AS days FROM dim_date", message: "range() leaves out its end date. generate_series() includes it."}
             - {type: matches, name: "weekends", sql: "SELECT full_date, is_weekend FROM dim_date", message: "isodow() gives 6 for Saturday and 7 for Sunday."}
             - {type: matches, name: "every column", sql: "SELECT date_key, full_date, year, quarter, month, month_name, day_name FROM dim_date"}
 
@@ -335,7 +335,7 @@ stages:
           rules:
             - {type: columns, table: listing_activity, columns: [listing_id, title, bookings, booked_vnd, tickets]}
             - {type: unique, table: listing_activity, columns: [listing_id]}
-            - {type: matches, name: "totals", sql: "SELECT sum(bookings), sum(booked_vnd), sum(tickets) FROM listing_activity", message: "Aggregate bookings and tickets apart from each other, then join."}
+            - {type: matches, name: "totals", sql: "SELECT sum(bookings) AS total_bookings, sum(booked_vnd) AS total_booked_vnd, sum(tickets) AS total_tickets FROM listing_activity", message: "Aggregate bookings and tickets apart from each other, then join."}
             - {type: matches, name: "every listing", sql: "SELECT listing_id, title, bookings, booked_vnd, tickets FROM listing_activity", message: "A listing with no bookings or tickets shows 0, not NULL."}
 
       - id: safe_aggregation
@@ -357,7 +357,7 @@ stages:
           rules:
             - {type: columns, table: room_type_rates, columns: [room_type, vnd_per_night, guests]}
             - {type: unique, table: room_type_rates, columns: [room_type]}
-            - {type: matches, name: "price per night", sql: "SELECT room_type, round(vnd_per_night) FROM room_type_rates", message: "Divide the total amount by the total nights. Keep the bookings of unknown guests."}
+            - {type: matches, name: "price per night", sql: "SELECT room_type, round(vnd_per_night) AS vnd_per_night FROM room_type_rates", message: "Divide the total amount by the total nights. Keep the bookings of unknown guests."}
             - {type: matches, name: "different guests", sql: "SELECT room_type, guests FROM room_type_rates", message: "Count DISTINCT guests, without guest_key -1."}
 
   - id: stage_5_changing_dimensions
@@ -404,7 +404,7 @@ stages:
             - {type: unique, table: dim_listing_history, columns: [listing_key]}
             - {type: unique, table: dim_listing_history, columns: [listing_id, valid_from]}
             - {type: no_rows, name: "valid_to is never NULL", sql: "SELECT listing_id, valid_from FROM dim_listing_history WHERE valid_to IS NULL ORDER BY ALL", message: "Use DATE '9999-12-31' for the latest version."}
-            - {type: no_rows, name: "one current version per listing", sql: "SELECT listing_id, count(*) FILTER (WHERE is_current) FROM dim_listing_history GROUP BY listing_id HAVING count(*) FILTER (WHERE is_current) <> 1 ORDER BY ALL"}
+            - {type: no_rows, name: "one current version per listing", sql: "SELECT listing_id, count(*) FILTER (WHERE is_current) AS current_versions FROM dim_listing_history GROUP BY listing_id HAVING count(*) FILTER (WHERE is_current) <> 1 ORDER BY ALL"}
             - {type: no_rows, name: "each version ends on the day the next one starts", sql: "SELECT listing_id, valid_to, next_from FROM (SELECT *, lead(valid_from) OVER (PARTITION BY listing_id ORDER BY valid_from) AS next_from FROM dim_listing_history) WHERE next_from <> valid_to ORDER BY ALL", message: "valid_to is the start of the next version, not the day before it."}
             - {type: matches, name: "every version", sql: "SELECT listing_id, title, city_name, region, room_type, nightly_price_vnd, valid_from, valid_to, is_current FROM dim_listing_history"}
             - {type: matches, name: "keys are numbered by listing and start day", sql: "SELECT listing_key, listing_id, valid_from FROM dim_listing_history", message: "Use row_number() OVER (ORDER BY listing_id, valid_from)."}
@@ -450,7 +450,7 @@ stages:
             - {type: relationship, table: fct_bookings, column: listing_key, to: dim_listing_history, to_column: listing_key}
             - {type: relationship, table: fct_bookings, column: booked_date_key, to: dim_date, to_column: date_key}
             - {type: relationship, table: fct_bookings, column: check_in_date_key, to: dim_date, to_column: date_key}
-            - {type: matches, name: "no booking lost or repeated", sql: "SELECT count(*), sum(amount_vnd) FROM fct_bookings"}
+            - {type: matches, name: "no booking lost or repeated", sql: "SELECT count(*) AS bookings, sum(amount_vnd) AS total_vnd FROM fct_bookings"}
             - {type: no_rows, name: "nights x price of the version = amount", sql: "SELECT f.booking_id, f.nights, h.nightly_price_vnd, f.amount_vnd FROM fct_bookings f JOIN dim_listing_history h USING (listing_key) WHERE f.nights * h.nightly_price_vnd <> f.amount_vnd ORDER BY ALL", message: "Match one version: the booking day is on or after valid_from and before valid_to."}
             - {type: matches, name: "each booking finds its guest and version", sql: "SELECT f.booking_id, g.guest_id, h.listing_id, h.valid_from FROM fct_bookings f JOIN dim_guest g USING (guest_key) JOIN dim_listing_history h USING (listing_key)"}
             - {type: matches, name: "the other columns", sql: "SELECT booking_id, booked_date_key, check_in_date_key, platform, state, nights, amount_vnd FROM fct_bookings"}
@@ -468,7 +468,7 @@ stages:
           rules:
             - {type: columns, table: room_type_revenue, columns: [room_type_when_booked, room_type_now, revenue_vnd]}
             - {type: unique, table: room_type_revenue, columns: [room_type_when_booked, room_type_now]}
-            - {type: matches, name: "total revenue", sql: "SELECT sum(revenue_vnd) FROM room_type_revenue", message: "Keep only checked_out bookings, and join only the current version of each listing, or money is counted once per version."}
+            - {type: matches, name: "total revenue", sql: "SELECT sum(revenue_vnd) AS total_vnd FROM room_type_revenue", message: "Keep only checked_out bookings, and join only the current version of each listing, or money is counted once per version."}
             - {type: matches, name: "revenue by old and current room type", sql: "SELECT room_type_when_booked, room_type_now, revenue_vnd FROM room_type_revenue", message: "Take room_type_now from the current version of the same listing_id."}
 
       - id: loading_history
@@ -488,7 +488,7 @@ stages:
           setup: [scd2_build]
           rules:
             - {type: unique, table: dim_listing_history, columns: [listing_key]}
-            - {type: no_rows, name: "one current version per listing", sql: "SELECT listing_id, count(*) FILTER (WHERE is_current) FROM dim_listing_history GROUP BY listing_id HAVING count(*) FILTER (WHERE is_current) <> 1 ORDER BY ALL", message: "Close the old version before you insert the new one, and leave listing 24 open."}
+            - {type: no_rows, name: "one current version per listing", sql: "SELECT listing_id, count(*) FILTER (WHERE is_current) AS current_versions FROM dim_listing_history GROUP BY listing_id HAVING count(*) FILTER (WHERE is_current) <> 1 ORDER BY ALL", message: "Close the old version before you insert the new one, and leave listing 24 open."}
             - {type: matches, name: "old versions keep their keys", sql: "SELECT listing_key, listing_id, valid_from FROM dim_listing_history WHERE valid_from < DATE '2020-07-01'"}
             - {type: matches, name: "every version", sql: "SELECT listing_id, title, city_name, region, room_type, nightly_price_vnd, valid_from, valid_to, is_current FROM dim_listing_history", message: "Close each changed row on 2020-07-01. Only changed and new listings get a new row."}
             - {type: no_rows, name: "new keys are higher than the old ones", sql: "SELECT listing_key, listing_id FROM dim_listing_history WHERE valid_from = DATE '2020-07-01' AND listing_key <= (SELECT max(listing_key) FROM dim_listing_history WHERE valid_from < DATE '2020-07-01') ORDER BY ALL", message: "Add row_number() to the highest key so far."}
@@ -617,8 +617,8 @@ stages:
           rules:
             - {type: columns, table: city_support, columns: [city_name, month, bookings, tickets, tickets_per_booking]}
             - {type: unique, table: city_support, columns: [city_name, month]}
-            - {type: matches, name: "totals", sql: "SELECT sum(bookings), sum(tickets) FROM city_support", message: "Summarize the 2020 rows of each fact first, then FULL JOIN the two results."}
-            - {type: matches, name: "every city and month", sql: "SELECT city_name, month, bookings, tickets, round(tickets_per_booking, 2) FROM city_support"}
+            - {type: matches, name: "totals", sql: "SELECT sum(bookings) AS total_bookings, sum(tickets) AS total_tickets FROM city_support", message: "Summarize the 2020 rows of each fact first, then FULL JOIN the two results."}
+            - {type: matches, name: "every city and month", sql: "SELECT city_name, month, bookings, tickets, round(tickets_per_booking, 2) AS tickets_per_booking FROM city_support"}
 
       - id: bridge_tables
         title: "Bridge tables"
@@ -656,12 +656,12 @@ stages:
           rules:
             - {type: columns, table: bridge_listing_host, columns: [listing_id, host_id, weight]}
             - {type: unique, table: bridge_listing_host, columns: [listing_id, host_id]}
-            - {type: no_rows, name: "the weights of each listing add up to 1", sql: "SELECT listing_id, round(sum(weight), 6) FROM bridge_listing_host GROUP BY listing_id HAVING round(sum(weight), 6) <> 1 ORDER BY ALL", message: "weight is share_pct / 100."}
-            - {type: matches, name: "weight of each host", sql: "SELECT listing_id, host_id, round(weight, 6) FROM bridge_listing_host"}
+            - {type: no_rows, name: "the weights of each listing add up to 1", sql: "SELECT listing_id, round(sum(weight), 6) AS total_weight FROM bridge_listing_host GROUP BY listing_id HAVING round(sum(weight), 6) <> 1 ORDER BY ALL", message: "weight is share_pct / 100."}
+            - {type: matches, name: "weight of each host", sql: "SELECT listing_id, host_id, round(weight, 6) AS weight FROM bridge_listing_host"}
             - {type: columns, table: host_revenue, columns: [host_name, revenue_vnd]}
             - {type: unique, table: host_revenue, columns: [host_name]}
-            - {type: matches, name: "total revenue of all hosts", sql: "SELECT round(sum(revenue_vnd)) FROM host_revenue", message: "Multiply each amount by the weight before you add it up."}
-            - {type: matches, name: "revenue per host", sql: "SELECT host_name, round(revenue_vnd) FROM host_revenue"}
+            - {type: matches, name: "total revenue of all hosts", sql: "SELECT round(sum(revenue_vnd)) AS total_vnd FROM host_revenue", message: "Multiply each amount by the weight before you add it up."}
+            - {type: matches, name: "revenue per host", sql: "SELECT host_name, round(revenue_vnd) AS revenue_vnd FROM host_revenue"}
 
   - id: stage_9_final
     title: "Stage 9 — One big table and a final build"
@@ -684,7 +684,7 @@ stages:
           rules:
             - {type: columns, table: obt_bookings, columns: [booking_id, booked_on, booked_month_name, check_in_on, guest_country, city_name, region, room_type, platform, state, nights, amount_vnd]}
             - {type: unique, table: obt_bookings, columns: [booking_id]}
-            - {type: matches, name: "no booking lost or repeated", sql: "SELECT count(*), sum(amount_vnd) FROM obt_bookings", message: "Join each dimension on its key only."}
+            - {type: matches, name: "no booking lost or repeated", sql: "SELECT count(*) AS bookings, sum(amount_vnd) AS total_vnd FROM obt_bookings", message: "Join each dimension on its key only."}
             - {type: matches, name: "every booking", sql: "SELECT booking_id, booked_on, booked_month_name, check_in_on, guest_country, city_name, region, room_type, platform, state, nights, amount_vnd FROM obt_bookings"}
 
       - id: obt_blind_spot
@@ -743,6 +743,6 @@ stages:
             - {type: columns, table: region_report, columns: [region, stays, revenue_vnd, reviews, avg_rating, review_rate, tickets]}
             - {type: unique, table: region_report, columns: [region]}
             - {type: matches, name: "stays and revenue", sql: "SELECT region, stays, revenue_vnd FROM region_report", message: "Aggregate fct_bookings alone, with state 'checked_out'."}
-            - {type: matches, name: "reviews and average rating", sql: "SELECT region, reviews, round(avg_rating, 2) FROM region_report", message: "Aggregate fct_reviews alone."}
-            - {type: matches, name: "review rate", sql: "SELECT region, round(review_rate, 2) FROM region_report", message: "Reviews divided by stays."}
+            - {type: matches, name: "reviews and average rating", sql: "SELECT region, reviews, round(avg_rating, 2) AS avg_rating FROM region_report", message: "Aggregate fct_reviews alone."}
+            - {type: matches, name: "review rate", sql: "SELECT region, round(review_rate, 2) AS review_rate FROM region_report", message: "Reviews divided by stays."}
             - {type: matches, name: "tickets", sql: "SELECT region, tickets FROM region_report", message: "Aggregate fct_tickets alone."}

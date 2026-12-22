@@ -91,6 +91,7 @@ model_checks:
 - Do not compare surrogate key values alone. Join through the dimension and select the app's ids. Compare key values only when the task fixes their order.
 - Round ratios and averages in the query, and say in the task what is expected.
 - Use `hide: true` when the failing row would give the answer away.
+- A failure message prints the column names of the query. Give every calculated column a short alias: `sum(amount_vnd) AS total_vnd`.
 - Give `no_rows` queries an `ORDER BY`, so the example in the message is the same every time.
 - `setup` must list every table the learner's file reads, including the tables that those solutions read.
 - Split a long check into two or three rules, so a failure points at one part.
@@ -99,7 +100,7 @@ A new exercise needs a scaffold that fails, a solution that passes, and at least
 
 ## Quizzes
 
-8 to 12 questions per stage, from the topics in `SPEC.md`. Each has `id`, `difficulty`, `type` (`multiple_choice` with `a` to `d`, or `true_false`), `prompt`, `options`, `answer`, `explanation` and `related_item` (an item id from the same stage).
+The first line is the title the learner sees: `topic: "Stage 1: Grain"`. Then 8 to 12 questions per stage, from the topics in `SPEC.md`. Each has `id`, `difficulty`, `type` (`multiple_choice` with `a` to `d`, or `true_false`), `prompt`, `options`, `answer`, `explanation` and `related_item` (an item id from the same stage).
 
 - Four options, unless the question is truly binary. Then use `true_false` with the options `a: "True"` and `b: "False"`.
 - The correct option must not be the longest one.
