@@ -61,26 +61,28 @@ HAVING count(*) > 1;
           0 rows        
 ```
 
-**Every key finds its dimension.** The four counts must be equal.
+**Every key finds its dimension.** The five counts must be equal.
 
 ```sql
 SELECT count(*) AS fact_rows,
        count(g.guest_key) AS guest_found,
        count(l.listing_key) AS listing_found,
-       count(d.date_key) AS date_found
+       count(booked.date_key) AS booked_found,
+       count(check_in.date_key) AS check_in_found
 FROM fct_bookings f
 LEFT JOIN dim_guest g ON g.guest_key = f.guest_key
 LEFT JOIN dim_listing_history l ON l.listing_key = f.listing_key
-LEFT JOIN dim_date d ON d.date_key = f.booked_date_key;
+LEFT JOIN dim_date AS booked ON booked.date_key = f.booked_date_key
+LEFT JOIN dim_date AS check_in ON check_in.date_key = f.check_in_date_key;
 ```
 
 ```
-┌───────────┬─────────────┬───────────────┬────────────┐
-│ fact_rows │ guest_found │ listing_found │ date_found │
-│   int64   │    int64    │     int64     │   int64    │
-├───────────┼─────────────┼───────────────┼────────────┤
-│       400 │         400 │           400 │        400 │
-└───────────┴─────────────┴───────────────┴────────────┘
+┌───────────┬─────────────┬───────────────┬──────────────┬────────────────┐
+│ fact_rows │ guest_found │ listing_found │ booked_found │ check_in_found │
+│   int64   │    int64    │     int64     │    int64     │     int64      │
+├───────────┼─────────────┼───────────────┼──────────────┼────────────────┤
+│       400 │         400 │           400 │          400 │            400 │
+└───────────┴─────────────┴───────────────┴──────────────┴────────────────┘
 ```
 
 **The row count and total match the source.**

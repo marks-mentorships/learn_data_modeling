@@ -44,7 +44,7 @@ questions:
     a: "A view cannot read more than one app table"
     b: "DuckDB cannot join app tables into a wide table"
     c: "A star makes the big table hold fewer columns"
-    d: "Each definition is written once, there"
+    d: "Each definition lives once, in the star"
   answer: d
   explanation: "The star holds the logic. Every big table built on it gets the same answer."
   related_item: one_big_table

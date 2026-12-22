@@ -10,7 +10,7 @@ box('dim_listing_history',430,200,420);
 box('fct_bookings',240,440,360);
 box('dim_date',270,720,300);
 arrow([[660,500],[760,470],[860,495]],{stroke:BLUE});
-text('join once',760,420,40,'middle',BLUE);
+text('flatten',760,420,40,'middle',BLUE);
 rect(890,200,900,560,{fill:'#fff',fillStyle:'solid'});
 [['booking_id','44'],['booked_on','2020-01-04'],['guest_country','Singapore'],['city_name','Hanoi'],['room_type','entire home'],['amount_vnd','1500000']].forEach(([k,v],i)=>{
   const y=280+i*90;
@@ -20,7 +20,7 @@ rect(890,200,900,560,{fill:'#fff',fillStyle:'solid'});
 text('one row per booking',1340,830,40);
 highlight(930,860,860,150);
 text("?",1900,910,90);
-[[950,'a listing with'],[1380,'another with']].forEach(([x,s])=>{
+[[950,'23  Hidden Alley'],[1380,'24  Blue Door']].forEach(([x,s])=>{
   rect(x,875,390,120,{strokeLineDash:[14,10]});
   text(s,x+195,925,38);text('no bookings',x+195,975,38);
 });
