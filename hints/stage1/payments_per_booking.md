@@ -8,4 +8,12 @@ The table that defines the grain goes first in `FROM`. You want every booking, s
 
 ## Hint 3
 
-`SELECT b.id AS booking_id, count(p.id) AS payments, coalesce(sum(p.amount_vnd), 0) AS received_vnd FROM app.bookings b LEFT JOIN app.payments p ON p.booking_id = b.id GROUP BY b.id;`
+```sql
+CREATE OR REPLACE TABLE booking_payments AS
+SELECT b.id                           AS booking_id,
+       count(p.id)                    AS payments,
+       coalesce(sum(p.amount_vnd), 0) AS received_vnd
+FROM app.bookings b
+LEFT JOIN app.payments p ON p.booking_id = b.id
+GROUP BY b.id;
+```

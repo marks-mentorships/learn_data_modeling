@@ -1,0 +1,113 @@
+topic: stage1
+questions:
+  - id: stage1_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What is the grain of a table?"
+    options:
+      a: "The number of rows the table holds today"
+      b: "What one row of the table stands for"
+      c: "The column that the table is sorted by"
+      d: "The list of all the columns and their types"
+    answer: b
+    explanation: |
+      Grain is the meaning of one row. Say it as "one row per ...". The row count can change while the grain stays the same.
+    related_item: grain
+
+  - id: stage1_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "`listing_hosts` has the columns `listing_id, host_id, share_pct`. Three of its rows are `(3, 3, 100)`, `(4, 2, 60)` and `(4, 5, 40)`. What is its grain?"
+    options:
+      a: "One row per listing"
+      b: "One row per host"
+      c: "One row per host share percentage"
+      d: "One row per listing and host"
+    answer: d
+    explanation: |
+      Listing 4 has two rows, one for each host, so the listing alone is not enough. A host can also look after more than one listing. The pair says what a row is.
+    related_item: find_the_grain
+
+  - id: stage1_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "You claim that `app.reviews` has one row per `booking_id`. Which query returns the rows that break the claim?"
+    options:
+      a: "`SELECT booking_id FROM app.reviews GROUP BY booking_id HAVING count(*) > 1`"
+      b: "`SELECT DISTINCT booking_id FROM app.reviews WHERE booking_id IS NOT NULL`"
+      c: "`SELECT booking_id FROM app.reviews GROUP BY booking_id HAVING count(*) = 1 ORDER BY booking_id`"
+      d: "`SELECT count(DISTINCT booking_id) AS different_bookings FROM app.reviews`"
+    answer: a
+    explanation: |
+      Group by the claimed key and keep the groups with more than one row. No rows back means the claim holds in this data.
+    related_item: prove_the_grain
+
+  - id: stage1_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A column has no repeated values in the table today. Why may it still not be the key?"
+    options:
+      a: "A key must always be the one column that is named `id`"
+      b: "A key must always be made of two or more columns"
+      c: "Its meaning may allow the same value on a later row"
+      d: "Text columns can never be used to identify a row"
+    answer: c
+    explanation: |
+      Unique today is evidence, not proof. Two people can have the same full name, even if no two have it yet.
+    related_item: grain
+
+  - id: stage1_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "What happens to the number of rows when you change the grain?"
+    options:
+      a: "Coarser gives more rows, finer gives fewer"
+      b: "Coarser gives fewer rows, finer gives more"
+      c: "Both keep the row count and change the columns"
+      d: "Both give fewer rows, because rows are grouped"
+    answer: b
+    explanation: |
+      A coarser grain groups rows together, such as payments into one row per booking. A finer grain splits a row, such as a booking into nights.
+    related_item: choosing_grain
+
+  - id: stage1_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A booking of 3,000,000 dong for 5 nights becomes one row per night, split equally. What is the amount on each row?"
+    options:
+      a: "3,000,000"
+      b: "1,000,000"
+      c: "600,000"
+      d: "15,000,000"
+    answer: c
+    explanation: |
+      3,000,000 / 5 = 600,000. The five rows still add up to 3,000,000. Copying the full amount to every row would give a total of 15,000,000.
+    related_item: booking_nights
+
+  - id: stage1_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A booking has no payment. After `bookings LEFT JOIN payments p`, grouped by booking, what do `count(*)` and `count(p.id)` return for it?"
+    options:
+      a: "`count(*)` is 1 and `count(p.id)` is 0"
+      b: "`count(*)` is 0 and `count(p.id)` is 0"
+      c: "`count(*)` is 1 and `count(p.id)` is 1"
+      d: "The booking is not in the result at all"
+    answer: a
+    explanation: |
+      The `LEFT JOIN` keeps one row for the booking, with NULL in the payment columns. `count(*)` counts that row. `count(p.id)` skips the NULL.
+    related_item: payments_per_booking
+
+  - id: stage1_08
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The app records every payment. Why keep a table with one row per payment, not only monthly totals?"
+    options:
+      a: "A table with more rows is always faster to query"
+      b: "Monthly totals cannot be stored in a DuckDB table at all"
+      c: "Finer tables never need a `GROUP BY` when queried"
+      d: "You can sum payments later but cannot split a sum"
+    answer: d
+    explanation: |
+      From single payments you can build any total. From a monthly total you cannot get the payments back.
+    related_item: choosing_grain

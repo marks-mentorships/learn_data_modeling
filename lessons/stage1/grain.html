@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>What one row means</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>What one row means</h1>
+<p>Before you use a table, ask one question: what does one row stand for?</p>
+<h2>Definition</h2>
+<p>The <strong>grain</strong> of a table is what one row stands for. Always say it as &ldquo;one row per &hellip;&rdquo;.</p>
+<ul>
+<li><code>app.bookings</code>: one row per booking.</li>
+<li><code>app.listing_hosts</code>: one row per listing and host.</li>
+<li><code>app.listing_changes</code>: one row per listing and change date.</li>
+</ul>
+<p><img alt="Three tables with one row circled in each. In bookings the circled row is one booking. In listing_hosts it is one listing plus one host. In listing_changes it is one change to one listing." src="../../images/stage1/grain/01_one_row_means.png" /></p>
+<h2>Grain and key</h2>
+<p>The columns that make a row unique are the grain written as columns. That set of columns is the <strong>key</strong>.</p>
+<p>Sometimes it is one column. <code>app.countries</code> has one row per country, and <code>country_code</code> is its key.</p>
+<p>Sometimes it takes several. <code>app.listing_amenities</code> has one row per listing and amenity, so its key is <code>listing_id, amenity_id</code>.</p>
+<p>Many app tables also have an <code>id</code> column. It is unique, but it does not tell you what a row is.</p>
+<h2>Test a claimed grain</h2>
+<p>Group by the columns you claim are the key. Keep the groups with more than one row. If no rows come back, the claim holds in this data.</p>
+<p><code>app.listing_hosts</code> says which hosts look after which listing:</p>
+<pre><code class="language-sql">SELECT * FROM app.listing_hosts
+ORDER BY listing_id, host_id
+LIMIT 5;
+</code></pre>
+<pre><code>┌────────────┬─────────┬───────────┐
+│ listing_id │ host_id │ share_pct │
+│   int32    │  int32  │   int32   │
+├────────────┼─────────┼───────────┤
+│          1 │       1 │       100 │
+│          2 │       2 │       100 │
+│          3 │       3 │       100 │
+│          4 │       2 │        60 │
+│          4 │       5 │        40 │
+└────────────┴─────────┴───────────┘
+</code></pre>
+<p>First claim: one row per listing. <code>HAVING</code> filters the groups after <code>GROUP BY</code>.</p>
+<pre><code class="language-sql">SELECT listing_id, count(*) AS row_count
+FROM app.listing_hosts
+GROUP BY listing_id
+HAVING count(*) &gt; 1
+ORDER BY listing_id;
+</code></pre>
+<pre><code>┌────────────┬───────────┐
+│ listing_id │ row_count │
+│   int32    │   int64   │
+├────────────┼───────────┤
+│          4 │         2 │
+│          9 │         2 │
+│         14 │         3 │
+│         17 │         2 │
+│         20 │         2 │
+└────────────┴───────────┘
+</code></pre>
+<p>Rows came back, so the claim is false. Listing 4 has two hosts.</p>
+<p>Second claim: one row per listing and host.</p>
+<pre><code class="language-sql">SELECT listing_id, host_id, count(*) AS row_count
+FROM app.listing_hosts
+GROUP BY listing_id, host_id
+HAVING count(*) &gt; 1;
+</code></pre>
+<pre><code>┌────────────┬─────────┬───────────┐
+│ listing_id │ host_id │ row_count │
+│   int32    │  int32  │   int64   │
+└────────────┴─────────┴───────────┘
+               0 rows
+</code></pre>
+<p>No rows, so the claim holds.</p>
+<p>You can also compare two counts. <code>count(DISTINCT (a, b))</code> counts the different pairs. It needs the inner brackets.</p>
+<pre><code class="language-sql">SELECT count(*) AS total_rows,
+       count(DISTINCT listing_id) AS listings,
+       count(DISTINCT (listing_id, host_id)) AS pairs
+FROM app.listing_hosts;
+</code></pre>
+<pre><code>┌────────────┬──────────┬───────┐
+│ total_rows │ listings │ pairs │
+│   int64    │  int64   │ int64 │
+├────────────┼──────────┼───────┤
+│         30 │       24 │    30 │
+└────────────┴──────────┴───────┘
+</code></pre>
+<p>30 rows and 30 pairs: the pair is unique. 30 rows and 24 listings: <code>listing_id</code> alone repeats.</p>
+<h2>Data can agree by luck</h2>
+<p>A query shows what is true today. It does not show what must be true. The meaning of the row decides the grain.</p>
+<p><code>full_name</code> in <code>app.users</code> could look like a key in a small sample. In the full table, 80 users share 46 names:</p>
+<pre><code class="language-sql">SELECT full_name, count(*) AS row_count
+FROM app.users
+GROUP BY full_name
+HAVING count(*) &gt; 1
+ORDER BY row_count DESC, full_name
+LIMIT 3;
+</code></pre>
+<pre><code>┌─────────────┬───────────┐
+│  full_name  │ row_count │
+│   varchar   │   int64   │
+├─────────────┼───────────┤
+│ Khoa Nguyen │         5 │
+│ Jia Koh     │         4 │
+│ Phuc Nguyen │         4 │
+└─────────────┴───────────┘
+</code></pre>
+<p>Even a column with no repeats today can repeat tomorrow. Two people can always have the same name.</p>
+<h2>Why grain comes first</h2>
+<p>Every sum and every join later depends on the grain. If you think a table has one row per listing and it has one row per listing and host, a join on <code>listing_id</code> copies rows. Then your totals are too high, and no error tells you.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Answering with <code>id</code>.</strong> It is unique, but it does not say what a row is.</li>
+<li><strong>Stopping at the first column.</strong> <code>listing_id</code> repeats in <code>listing_hosts</code>. The key is two columns.</li>
+<li><strong>Using more columns than needed.</strong> <code>listing_id, host_id, share_pct</code> is also unique, but <code>share_pct</code> adds nothing.</li>
+<li><strong>Trusting a sample.</strong> Five rows with no repeats prove nothing about the other rows.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

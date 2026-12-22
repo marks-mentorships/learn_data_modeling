@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Choosing and changing a grain</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Choosing and changing a grain</h1>
+<p>When you build a table, you choose its grain. Choose it on purpose.</p>
+<h2>Declare it before you write SQL</h2>
+<p>Put the grain in a comment on the first line:</p>
+<pre><code class="language-sql">-- one row per booking
+CREATE OR REPLACE TABLE ...
+</code></pre>
+<p>If you cannot finish the sentence &ldquo;one row per &hellip;&rdquo;, you are not ready to write the query.</p>
+<p><img alt="Booking 43 in the middle: 5 nights, 3,000,000 dong. An arrow up points to one total for listing 8. An arrow down points to five night rows of 600,000 each, which still add up to 3,000,000." src="../../images/stage1/choosing_grain/01_coarser_finer.png" /></p>
+<h2>Go coarser</h2>
+<p>A <strong>coarser</strong> grain has fewer rows, and each row covers more. You get there with <code>GROUP BY</code>.</p>
+<p><code>app.payments</code> has one row per payment. Booking 2 has two of them:</p>
+<pre><code class="language-sql">SELECT booking_id, amount_vnd, kind
+FROM app.payments
+WHERE booking_id &lt;= 3
+ORDER BY booking_id, id;
+</code></pre>
+<pre><code>┌────────────┬────────────┬─────────┐
+│ booking_id │ amount_vnd │  kind   │
+│   int32    │   int64    │ varchar │
+├────────────┼────────────┼─────────┤
+│          1 │     800000 │ full    │
+│          2 │     900000 │ deposit │
+│          2 │    2100000 │ balance │
+│          3 │    1350000 │ deposit │
+│          3 │    3150000 │ balance │
+└────────────┴────────────┴─────────┘
+</code></pre>
+<p>Group by the booking to get one row per booking:</p>
+<pre><code class="language-sql">SELECT booking_id, count(*) AS payments, sum(amount_vnd) AS received_vnd
+FROM app.payments
+WHERE booking_id &lt;= 3
+GROUP BY booking_id
+ORDER BY booking_id;
+</code></pre>
+<pre><code>┌────────────┬──────────┬──────────────┐
+│ booking_id │ payments │ received_vnd │
+│   int32    │  int64   │    int128    │
+├────────────┼──────────┼──────────────┤
+│          1 │        1 │       800000 │
+│          2 │        2 │      3000000 │
+│          3 │        2 │      4500000 │
+└────────────┴──────────┴──────────────┘
+</code></pre>
+<p>You lose detail. From this result you can no longer ask which part of booking 2 was the deposit.</p>
+<h2>Go finer</h2>
+<p>A <strong>finer</strong> grain has more rows. You get there by splitting a row. A 5-night booking becomes 5 rows, one per night.</p>
+<p>The numbers must be <strong>allocated</strong>: each new row gets its part of the amount. Booking 43 is 3,000,000 dong for 5 nights, so each night gets 600,000. The total stays the same.</p>
+<p>Two tools do the split. <code>range(5)</code> makes the list 0, 1, 2, 3, 4. <code>unnest</code> turns a list into rows.</p>
+<pre><code class="language-sql">WITH numbered AS (
+  SELECT id, check_in, nights, amount_vnd,
+         unnest(range(nights)) AS n
+  FROM app.bookings
+  WHERE id = 43
+)
+SELECT id AS booking_id,
+       check_in + n::INTEGER AS night,
+       amount_vnd / nights AS amount_vnd
+FROM numbered
+ORDER BY night;
+</code></pre>
+<pre><code>┌────────────┬────────────┬────────────┐
+│ booking_id │   night    │ amount_vnd │
+│   int32    │    date    │   double   │
+├────────────┼────────────┼────────────┤
+│         43 │ 2020-01-13 │   600000.0 │
+│         43 │ 2020-01-14 │   600000.0 │
+│         43 │ 2020-01-15 │   600000.0 │
+│         43 │ 2020-01-16 │   600000.0 │
+│         43 │ 2020-01-17 │   600000.0 │
+└────────────┴────────────┴────────────┘
+</code></pre>
+<p><code>n</code> is a <code>BIGINT</code>, so cast it with <code>::INTEGER</code> before you add it to a date. <code>/</code> returns a decimal number, which is why you see <code>600000.0</code>.</p>
+<h2>Pick the finest grain that is recorded</h2>
+<p>The app records each payment, so keep one row per payment if you can. You can always sum up later. You cannot split a sum back into the rows it came from.</p>
+<p>Splitting into nights is different. The app does not record an amount per night. The equal split is a rule that you choose, so write it down.</p>
+<h2>Keep the rows with nothing</h2>
+<p>Some bookings have no payment. Booking 16 is one. A table with one row per booking still needs a row for it, with 0.</p>
+<p><code>GROUP BY</code> on <code>app.payments</code> cannot make that row, because there is nothing to group. It returns 367 rows for 400 bookings.</p>
+<p>So start <code>FROM</code> the table that defines the grain, and <code>LEFT JOIN</code> the rest. A <code>LEFT JOIN</code> keeps every row of the first table and puts NULL where there is no match.</p>
+<pre><code class="language-sql">SELECT b.id AS booking_id,
+       count(*) AS count_star,
+       count(p.id) AS count_payment_id
+FROM app.bookings b
+LEFT JOIN app.payments p ON p.booking_id = b.id
+WHERE b.id IN (2, 16)
+GROUP BY b.id
+ORDER BY b.id;
+</code></pre>
+<pre><code>┌────────────┬────────────┬──────────────────┐
+│ booking_id │ count_star │ count_payment_id │
+│   int32    │   int64    │      int64       │
+├────────────┼────────────┼──────────────────┤
+│          2 │          2 │                2 │
+│         16 │          1 │                0 │
+└────────────┴────────────┴──────────────────┘
+</code></pre>
+<p><code>count(*)</code> counts rows, so booking 16 gets 1. <code>count(p.id)</code> skips NULL, so it gets 0.</p>
+<h2>One grain per table</h2>
+<p>Never mix booking rows with monthly totals in one table. Somebody will sum the column, and every booking will be counted twice.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Starting from the detail table.</strong> Bookings with no payment disappear.</li>
+<li><strong>Using <code>count(*)</code> after a <code>LEFT JOIN</code>.</strong> A booking with nothing is counted as 1.</li>
+<li><strong>Leaving NULL where you mean 0.</strong> <code>sum</code> of no values is NULL. <code>coalesce(x, 0)</code> turns NULL into 0.</li>
+<li><strong>Copying the full amount to every night.</strong> The total grows with each night.</li>
+<li><strong>Counting the check-out day as a night.</strong> A 5-night stay from 2020-01-13 ends with the night of 2020-01-17.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>
