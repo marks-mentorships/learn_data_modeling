@@ -1,0 +1,125 @@
+topic: stage5
+questions:
+  - id: stage5_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A listing title was saved as `Lake Veiw Studio` by mistake. The app team fixes it to `Lake View Studio`. What should the dimension do?"
+    options:
+      a: "Overwrite the old title (type 1)"
+      b: "Add a second version of the listing (type 2)"
+      c: "Keep the wrong title for good (type 0)"
+      d: "Delete the row and its old bookings"
+    answer: a
+    explanation: |
+      The old value was never true, so no report needs it. Type 1 overwrites it.
+    related_item: scd_types
+
+  - id: stage5_02
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A listing changes from private room to entire home. Last year's revenue by room type must not change. What should the dimension do?"
+    options:
+      a: "Overwrite `room_type` with the new value"
+      b: "Rebuild the table from today's export"
+      c: "Close the old row and add a new one"
+      d: "Delete the listing and give it a new id"
+    answer: c
+    explanation: |
+      This is a real change and reports need the past. Type 2 keeps the old row, so old bookings keep "private room".
+    related_item: scd_types
+
+  - id: stage5_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A booking was made when a listing was a private room. Later `room_type` is changed to entire home with type 1. How does a report by room type count that booking now?"
+    options:
+      a: "Under private room, as before"
+      b: "Under both room types, so twice"
+      c: "Under neither, as it is dropped"
+      d: "Under entire home"
+    answer: d
+    explanation: |
+      Type 1 keeps only today's value. Every old booking of the listing is reported under it.
+    related_item: scd_type1
+
+  - id: stage5_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why does a type 2 dimension need a key of its own, such as `listing_key`?"
+    options:
+      a: "The app deletes `listing_id` when a listing changes"
+      b: "`listing_id` repeats, one time for each version"
+      c: "DuckDB cannot join two tables on a column named `id`"
+      d: "A surrogate key stores the date of each change"
+    answer: b
+    explanation: |
+      A type 2 dimension has one row per listing and version. `listing_id` alone cannot tell two versions apart.
+    related_item: scd_type2
+
+  - id: stage5_05
+    difficulty: medium
+    type: multiple_choice
+    prompt: |
+      Ranges are half-open. Which price is valid on 2020-03-01?
+
+      | price | valid_from | valid_to   |
+      | ----- | ---------- | ---------- |
+      | 100   | 2020-01-01 | 2020-03-01 |
+      | 150   | 2020-03-01 | 9999-12-31 |
+    options:
+      a: "100 only"
+      b: "150 only"
+      c: "Both 100 and 150"
+      d: "No price at all"
+    answer: b
+    explanation: |
+      `valid_to` is not included, so the row with 100 ends before 2020-03-01. The row with 150 starts that day.
+    related_item: scd2_build
+
+  - id: stage5_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: |
+      How many rows does `WHERE DATE '2020-03-01' BETWEEN valid_from AND valid_to` return here?
+
+      | price | valid_from | valid_to   |
+      | ----- | ---------- | ---------- |
+      | 100   | 2020-01-01 | 2020-03-01 |
+      | 150   | 2020-03-01 | 9999-12-31 |
+    options:
+      a: "None"
+      b: "One"
+      c: "Two"
+      d: "An error"
+    answer: c
+    explanation: |
+      `BETWEEN` includes both ends. 2020-03-01 is the end of one version and the start of the next, so both match.
+    related_item: scd2_build
+
+  - id: stage5_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "The current version has NULL in `valid_to`. What does `WHERE valid_to > DATE '2020-03-01'` do with that row?"
+    options:
+      a: "Keeps it, as NULL counts as a late date"
+      b: "Stops the query with a type error"
+      c: "Keeps it, as NULL is not a real value"
+      d: "Drops it, as the test gives NULL"
+    answer: d
+    explanation: |
+      A comparison with NULL gives NULL, and `WHERE` keeps only true rows. Add `OR valid_to IS NULL`, or use `coalesce`.
+    related_item: open_ended
+
+  - id: stage5_08
+    difficulty: hard
+    type: multiple_choice
+    prompt: "A listing has changes on 2020-01-01 and 2020-03-01. What does `lead(changed_on) OVER (PARTITION BY listing_id ORDER BY changed_on)` return on the 2020-03-01 row, and what with `lead(changed_on, 1, DATE '9999-12-31')`?"
+    options:
+      a: "NULL, then 9999-12-31"
+      b: "2020-01-01, then 9999-12-31"
+      c: "9999-12-31, then NULL"
+      d: "2020-03-01, then 2020-03-01"
+    answer: a
+    explanation: |
+      There is no next row. `lead` returns NULL, unless its third argument gives a value to use instead.
+    related_item: scd2_build

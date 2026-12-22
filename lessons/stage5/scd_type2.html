@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Type 2: rows with a lifetime</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Type 2: rows with a lifetime</h1>
+<h2>New columns</h2>
+<p>A type 2 dimension has one row per listing and version. Each row says when it was true:</p>
+<ul>
+<li><code>valid_from</code>: the day this version started.</li>
+<li><code>valid_to</code>: the day the next version started.</li>
+<li><code>is_current</code>: true for the latest version.</li>
+<li>A <strong>surrogate key</strong> per version, here <code>listing_key</code>. <code>listing_id</code> now repeats, so it cannot tell two rows apart.</li>
+</ul>
+<p>Here are the three versions of listing 8. You build this table in the next exercise.</p>
+<pre><code class="language-sql">SELECT listing_key, listing_id, room_type, nightly_price_vnd, valid_from, valid_to, is_current
+FROM dim_listing_history
+WHERE listing_id = 8
+ORDER BY valid_from;
+</code></pre>
+<pre><code>┌─────────────┬────────────┬──────────────┬───────────────────┬────────────┬────────────┬────────────┐
+│ listing_key │ listing_id │  room_type   │ nightly_price_vnd │ valid_from │  valid_to  │ is_current │
+│    int64    │   int32    │   varchar    │       int64       │    date    │    date    │  boolean   │
+├─────────────┼────────────┼──────────────┼───────────────────┼────────────┼────────────┼────────────┤
+│          13 │          8 │ private room │            600000 │ 2019-10-26 │ 2020-02-01 │ false      │
+│          14 │          8 │ entire home  │            700000 │ 2020-02-01 │ 2020-05-20 │ false      │
+│          15 │          8 │ entire home  │            900000 │ 2020-05-20 │ 9999-12-31 │ true       │
+└─────────────┴────────────┴──────────────┴───────────────────┴────────────┴────────────┴────────────┘
+</code></pre>
+<p><img alt="A timeline for listing 8 with three bars: 600,000 private room from 2019-10-26, 700,000 entire home from 2020-02-01, and 900,000 entire home from 2020-05-20 with an arrow to 9999-12-31. Each bar has a filled dot at its start and an open dot at its end." src="../../images/stage5/scd_type2/01_listing_8_timeline.png" /></p>
+<h2>Half-open ranges</h2>
+<p>A version is valid from <code>valid_from</code> up to, but not including, <code>valid_to</code>. This is a <strong>half-open range</strong>. The next version starts on exactly that day, so there is no gap and no overlap.</p>
+<p>The test for one day <code>d</code> is:</p>
+<pre><code class="language-sql">d &gt;= valid_from AND d &lt; valid_to
+</code></pre>
+<p><code>BETWEEN</code> includes both ends. On the day of a change it finds two versions. Which version of listing 8 was valid on 2020-02-01?</p>
+<pre><code class="language-sql">SELECT listing_key, nightly_price_vnd, valid_from, valid_to
+FROM dim_listing_history
+WHERE listing_id = 8
+  AND DATE '2020-02-01' BETWEEN valid_from AND valid_to
+ORDER BY valid_from;
+</code></pre>
+<pre><code>┌─────────────┬───────────────────┬────────────┬────────────┐
+│ listing_key │ nightly_price_vnd │ valid_from │  valid_to  │
+│    int64    │       int64       │    date    │    date    │
+├─────────────┼───────────────────┼────────────┼────────────┤
+│          13 │            600000 │ 2019-10-26 │ 2020-02-01 │
+│          14 │            700000 │ 2020-02-01 │ 2020-05-20 │
+└─────────────┴───────────────────┴────────────┴────────────┘
+</code></pre>
+<p>Two rows. A join like this counts a booking twice. The half-open test finds one:</p>
+<pre><code class="language-sql">SELECT listing_key, nightly_price_vnd, valid_from, valid_to
+FROM dim_listing_history
+WHERE listing_id = 8
+  AND DATE '2020-02-01' &gt;= valid_from
+  AND DATE '2020-02-01' &lt; valid_to;
+</code></pre>
+<pre><code>┌─────────────┬───────────────────┬────────────┬────────────┐
+│ listing_key │ nightly_price_vnd │ valid_from │  valid_to  │
+│    int64    │       int64       │    date    │    date    │
+├─────────────┼───────────────────┼────────────┼────────────┤
+│          14 │            700000 │ 2020-02-01 │ 2020-05-20 │
+└─────────────┴───────────────────┴────────────┴────────────┘
+</code></pre>
+<h2>The open end</h2>
+<p>The current version has no end yet. Teams write that in one of two ways: NULL, or a day far away such as <code>9999-12-31</code>.</p>
+<p>This course uses <code>9999-12-31</code> in its own tables, because a comparison with NULL is never true:</p>
+<pre><code class="language-sql">SELECT DATE '2020-02-01' &lt; NULL AS with_null,
+       DATE '2020-02-01' &lt; coalesce(NULL, DATE '9999-12-31') AS with_coalesce;
+</code></pre>
+<pre><code>┌───────────┬───────────────┐
+│ with_null │ with_coalesce │
+│  boolean  │    boolean    │
+├───────────┼───────────────┤
+│ NULL      │ true          │
+└───────────┴───────────────┘
+</code></pre>
+<p><code>WHERE</code> keeps a row only when the test is true. NULL is not true, so the row is dropped.</p>
+<h2>When you meet NULL</h2>
+<p>Another team&rsquo;s table may use NULL. Replace it before you compare:</p>
+<pre><code class="language-sql">d &gt;= valid_from AND d &lt; coalesce(valid_to, DATE '9999-12-31')
+</code></pre>
+<h2>Build it from a change log</h2>
+<p><code>app.listing_changes</code> is a <strong>change log</strong>: one row each time a listing got a new room type or price. It has a start day but no end day.</p>
+<p>The end of a version is the start of the next one. The window function <code>lead</code> reads a value from the next row. <code>PARTITION BY listing_id</code> keeps it inside one listing. Its third argument is the value to use when there is no next row.</p>
+<pre><code class="language-sql">SELECT changed_on,
+       lead(changed_on) OVER w AS without_default,
+       lead(changed_on, 1, DATE '9999-12-31') OVER w AS with_default
+FROM app.listing_changes
+WHERE listing_id = 8
+WINDOW w AS (PARTITION BY listing_id ORDER BY changed_on)
+ORDER BY changed_on;
+</code></pre>
+<pre><code>┌────────────┬─────────────────┬──────────────┐
+│ changed_on │ without_default │ with_default │
+│    date    │      date       │     date     │
+├────────────┼─────────────────┼──────────────┤
+│ 2019-10-26 │ 2020-02-01      │ 2020-02-01   │
+│ 2020-02-01 │ 2020-05-20      │ 2020-05-20   │
+│ 2020-05-20 │ NULL            │ 9999-12-31   │
+└────────────┴─────────────────┴──────────────┘
+</code></pre>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong><code>BETWEEN</code> on a history table.</strong> It returns two versions on the day of a change.</li>
+<li><strong>Ending a version one day early.</strong> <code>next start - 1</code> is wrong with a half-open test: that day then has no version.</li>
+<li><strong>Forgetting NULL.</strong> <code>d &lt; valid_to</code> silently drops every current version when <code>valid_to</code> is NULL.</li>
+<li><strong>Joining on <code>listing_id</code> alone.</strong> Every version matches, so rows repeat.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>
