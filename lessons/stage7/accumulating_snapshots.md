@@ -27,7 +27,7 @@ ORDER BY happened_at;
 └─────────────┴─────────────────────┘
 ```
 
-To get the time between two steps from this table, you must join it to itself. That gets long fast.
+One way to get the time between two steps is to join this table to itself, once per step. That gets long, and an inner join drops bookings that never reached the step.
 
 ## One row that fills up
 
@@ -35,7 +35,7 @@ An **accumulating snapshot** has one row per thing that goes through the process
 
 A milestone that has not happened is NULL. When it happens, the row is **updated**. Transaction facts and periodic snapshots are different: you only add rows to them.
 
-In this course you do not run an update. You rebuild the whole table from the events, and the result is the same.
+In the next exercise you do not run an update. You rebuild the whole table from the events, and the result is the same.
 
 ![The row of booking 44 drawn on three days. On January 4 it has the booked and confirmed dates. On January 14 the check-in date is added, and on January 15 the check-out date. The cancelled cell stays empty. Booking 45 was cancelled, so it has only a booked date and a cancelled date, and its three middle cells stay empty.](../../images/stage7/accumulating_snapshots/01_row_fills_up.png)
 
