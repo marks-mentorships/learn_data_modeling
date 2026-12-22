@@ -91,7 +91,7 @@ questions:
     options:
       a: "So the fact table gets more rows"
       b: "Because DuckDB requires it"
-      c: "It lists every member of the group"
+      c: "A dimension lists every member"
       d: "Because every guest must have a revenue"
     answer: c
     explanation: |

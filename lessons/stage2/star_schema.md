@@ -10,7 +10,7 @@ In the app, a listing's country is two tables away: `listings` points at `cities
 
 A dimension copies the city, the region and the country onto the listing row. This is called **flattening**.
 
-A dimension that keeps the chain as separate tables is called a **snowflake** schema. The name means the shape, not the Snowflake product. A snowflake repeats less text, but every question needs more joins.
+A dimension that keeps the chain as separate tables is called a **snowflake** schema. The name means the shape, not the Snowflake product. A snowflake repeats less text, but questions about city or country need more joins.
 
 ## Repeating text is fine here
 
@@ -57,7 +57,7 @@ In `dim_listing` they become one row:
 |---|---|---|---|---|---|---|
 | 2 | Lake View Studio | entire home | 1400000 | Hanoi | North | Vietnam |
 
-`nightly_price_vnd` is the price of the listing today. A booking keeps what the guest paid in `amount_vnd`. Booking 44 paid 1,500,000 for one night in this listing, because the price was different then. Stage 5 deals with changes.
+`nightly_price_vnd` is the price of the listing today. A booking keeps its own amount in `amount_vnd`. Booking 44 cost 1,500,000 for one night in this listing, because the listing's price was different then. Stage 5 deals with changes.
 
 ## A dimension lists every member
 
@@ -76,12 +76,12 @@ JOIN dimension USING (key)
 GROUP BY attributes;
 ```
 
-`USING (key)` joins on a column that has the same name in both tables. For example, bookings and revenue per country, in every state:
+`USING (key)` joins on a column that has the same name in both tables. For example, bookings and booked amount per country, in every state:
 
 ```sql
 SELECT l.country_name,
        count(*)          AS bookings,
-       sum(f.amount_vnd) AS revenue_vnd
+       sum(f.amount_vnd) AS total_vnd
 FROM fct_bookings f
 JOIN dim_listing l USING (listing_id)
 GROUP BY l.country_name
@@ -89,13 +89,13 @@ ORDER BY l.country_name;
 ```
 
 ```
-┌──────────────┬──────────┬─────────────┐
-│ country_name │ bookings │ revenue_vnd │
-│   varchar    │  int64   │   int128    │
-├──────────────┼──────────┼─────────────┤
-│ Singapore    │       32 │    34200000 │
-│ Vietnam      │      368 │  1271900000 │
-└──────────────┴──────────┴─────────────┘
+┌──────────────┬──────────┬────────────┐
+│ country_name │ bookings │ total_vnd  │
+│   varchar    │  int64   │   int128   │
+├──────────────┼──────────┼────────────┤
+│ Singapore    │       32 │   34200000 │
+│ Vietnam      │      368 │ 1271900000 │
+└──────────────┴──────────┴────────────┘
 ```
 
 ## Check the fact after a join
@@ -103,18 +103,18 @@ ORDER BY l.country_name;
 A dimension has one row per key. So joining it to the fact must not change the number of fact rows or the total. Check it:
 
 ```sql
-SELECT count(*) AS bookings, sum(f.amount_vnd) AS revenue_vnd
+SELECT count(*) AS bookings, sum(f.amount_vnd) AS total_vnd
 FROM fct_bookings f
 JOIN dim_listing l USING (listing_id);
 ```
 
 ```
-┌──────────┬─────────────┐
-│ bookings │ revenue_vnd │
-│  int64   │   int128    │
-├──────────┼─────────────┤
-│      400 │  1306100000 │
-└──────────┴─────────────┘
+┌──────────┬────────────┐
+│ bookings │ total_vnd  │
+│  int64   │   int128   │
+├──────────┼────────────┤
+│      400 │ 1306100000 │
+└──────────┴────────────┘
 ```
 
 `fct_bookings` alone also has 400 rows and 1,306,100,000. More rows would mean the dimension repeats a key. Fewer rows would mean that some keys have no match.
@@ -122,18 +122,18 @@ JOIN dim_listing l USING (listing_id);
 Fewer rows happens with guests. Some bookings have no `user_id`, and some belong to deleted accounts. An inner join to users loses them:
 
 ```sql
-SELECT count(*) AS bookings, sum(b.amount_vnd) AS revenue_vnd
+SELECT count(*) AS bookings, sum(b.amount_vnd) AS total_vnd
 FROM app.bookings b
 JOIN app.users u ON u.id = b.user_id;
 ```
 
 ```
-┌──────────┬─────────────┐
-│ bookings │ revenue_vnd │
-│  int64   │   int128    │
-├──────────┼─────────────┤
-│      376 │  1224550000 │
-└──────────┴─────────────┘
+┌──────────┬────────────┐
+│ bookings │ total_vnd  │
+│  int64   │   int128   │
+├──────────┼────────────┤
+│      376 │ 1224550000 │
+└──────────┴────────────┘
 ```
 
 24 bookings are gone: 9 with no user and 15 from deleted accounts. Stage 3 gives them an "Unknown" guest, so that no join drops them.

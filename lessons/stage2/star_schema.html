@@ -17,7 +17,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <h2>Flatten the dimension</h2>
 <p>In the app, a listing&rsquo;s country is two tables away: <code>listings</code> points at <code>cities</code>, and <code>cities</code> points at <code>countries</code>.</p>
 <p>A dimension copies the city, the region and the country onto the listing row. This is called <strong>flattening</strong>.</p>
-<p>A dimension that keeps the chain as separate tables is called a <strong>snowflake</strong> schema. The name means the shape, not the Snowflake product. A snowflake repeats less text, but every question needs more joins.</p>
+<p>A dimension that keeps the chain as separate tables is called a <strong>snowflake</strong> schema. The name means the shape, not the Snowflake product. A snowflake repeats less text, but questions about city or country need more joins.</p>
 <h2>Repeating text is fine here</h2>
 <p>22 of the 24 listings will say &ldquo;Vietnam&rdquo; on their row. That is fine. Nobody edits these tables by hand. When a name changes in the app, a rebuild sets every copy.</p>
 <h2>Worked example: one row of dim_listing</h2>
@@ -74,7 +74,7 @@ SELECT * FROM app.countries WHERE country_code = 'VN';
 </tr>
 </tbody>
 </table>
-<p><code>nightly_price_vnd</code> is the price of the listing today. A booking keeps what the guest paid in <code>amount_vnd</code>. Booking 44 paid 1,500,000 for one night in this listing, because the price was different then. Stage 5 deals with changes.</p>
+<p><code>nightly_price_vnd</code> is the price of the listing today. A booking keeps its own amount in <code>amount_vnd</code>. Booking 44 cost 1,500,000 for one night in this listing, because the listing&rsquo;s price was different then. Stage 5 deals with changes.</p>
 <h2>A dimension lists every member</h2>
 <p><code>dim_listing</code> has one row for every listing, also for a listing with no bookings. A guest dimension has one row for every account, also for people who never booked.</p>
 <p>If a dimension held only members with facts, it could not answer &ldquo;who never booked?&rdquo;.</p>
@@ -85,48 +85,48 @@ FROM fact
 JOIN dimension USING (key)
 GROUP BY attributes;
 </code></pre>
-<p><code>USING (key)</code> joins on a column that has the same name in both tables. For example, bookings and revenue per country, in every state:</p>
+<p><code>USING (key)</code> joins on a column that has the same name in both tables. For example, bookings and booked amount per country, in every state:</p>
 <pre><code class="language-sql">SELECT l.country_name,
        count(*)          AS bookings,
-       sum(f.amount_vnd) AS revenue_vnd
+       sum(f.amount_vnd) AS total_vnd
 FROM fct_bookings f
 JOIN dim_listing l USING (listing_id)
 GROUP BY l.country_name
 ORDER BY l.country_name;
 </code></pre>
-<pre><code>┌──────────────┬──────────┬─────────────┐
-│ country_name │ bookings │ revenue_vnd │
-│   varchar    │  int64   │   int128    │
-├──────────────┼──────────┼─────────────┤
-│ Singapore    │       32 │    34200000 │
-│ Vietnam      │      368 │  1271900000 │
-└──────────────┴──────────┴─────────────┘
+<pre><code>┌──────────────┬──────────┬────────────┐
+│ country_name │ bookings │ total_vnd  │
+│   varchar    │  int64   │   int128   │
+├──────────────┼──────────┼────────────┤
+│ Singapore    │       32 │   34200000 │
+│ Vietnam      │      368 │ 1271900000 │
+└──────────────┴──────────┴────────────┘
 </code></pre>
 <h2>Check the fact after a join</h2>
 <p>A dimension has one row per key. So joining it to the fact must not change the number of fact rows or the total. Check it:</p>
-<pre><code class="language-sql">SELECT count(*) AS bookings, sum(f.amount_vnd) AS revenue_vnd
+<pre><code class="language-sql">SELECT count(*) AS bookings, sum(f.amount_vnd) AS total_vnd
 FROM fct_bookings f
 JOIN dim_listing l USING (listing_id);
 </code></pre>
-<pre><code>┌──────────┬─────────────┐
-│ bookings │ revenue_vnd │
-│  int64   │   int128    │
-├──────────┼─────────────┤
-│      400 │  1306100000 │
-└──────────┴─────────────┘
+<pre><code>┌──────────┬────────────┐
+│ bookings │ total_vnd  │
+│  int64   │   int128   │
+├──────────┼────────────┤
+│      400 │ 1306100000 │
+└──────────┴────────────┘
 </code></pre>
 <p><code>fct_bookings</code> alone also has 400 rows and 1,306,100,000. More rows would mean the dimension repeats a key. Fewer rows would mean that some keys have no match.</p>
 <p>Fewer rows happens with guests. Some bookings have no <code>user_id</code>, and some belong to deleted accounts. An inner join to users loses them:</p>
-<pre><code class="language-sql">SELECT count(*) AS bookings, sum(b.amount_vnd) AS revenue_vnd
+<pre><code class="language-sql">SELECT count(*) AS bookings, sum(b.amount_vnd) AS total_vnd
 FROM app.bookings b
 JOIN app.users u ON u.id = b.user_id;
 </code></pre>
-<pre><code>┌──────────┬─────────────┐
-│ bookings │ revenue_vnd │
-│  int64   │   int128    │
-├──────────┼─────────────┤
-│      376 │  1224550000 │
-└──────────┴─────────────┘
+<pre><code>┌──────────┬────────────┐
+│ bookings │ total_vnd  │
+│  int64   │   int128   │
+├──────────┼────────────┤
+│      376 │ 1224550000 │
+└──────────┴────────────┘
 </code></pre>
 <p>24 bookings are gone: 9 with no user and 15 from deleted accounts. Stage 3 gives them an &ldquo;Unknown&rdquo; guest, so that no join drops them.</p>
 <h2>Facts keep rows as they are</h2>

@@ -8,7 +8,7 @@ Join `app.cities` on `city_id`, then `app.countries` on `country_code`. Give eve
 
 ## Hint 3
 
-Keep the first line of the scaffold and write the query like this:
+The whole table:
 
 ```sql
 CREATE OR REPLACE TABLE dim_listing AS

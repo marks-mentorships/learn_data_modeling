@@ -7,7 +7,7 @@ text('revenue',475,150,72); text('by',700,150,72); text('city',890,150,72); text
 arrow([[475,190],[430,370],[475,560]],{stroke:BLUE});
 arrow([[890,190],[1100,400],[1275,580]]);
 arrow([[1520,190],[1600,390],[1580,580]]);
-text('sum it',360,340,46,'end'); text('group by it',990,340,46,'end'); text('filter on it',1630,340,46,'start');
+text('sum it',360,340,46,'end'); text('group by it',950,340,46,'end'); text('filter on it',1630,340,46,'start');
 // fact
 rect(170,600,610,330,solid); text('fct_bookings',475,665,54); text('fact table',475,720,38,'middle',GREY);
 line(200,745,750,745,{strokeWidth:2});

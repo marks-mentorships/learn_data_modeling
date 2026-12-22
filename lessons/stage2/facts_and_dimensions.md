@@ -107,7 +107,7 @@ All 12 columns of the table, sorted into roles:
 
 | Column | Role | Why |
 |---|---|---|
-| `id` | key | It identifies the booking. It is a degenerate dimension |
+| `id` | degenerate dimension | It identifies the booking and has no table of its own |
 | `user_id` | key | Points at a guest |
 | `listing_id` | key | Points at a listing |
 | `created_at` | key | Its day points at a date. Stage 3 builds the date dimension |
