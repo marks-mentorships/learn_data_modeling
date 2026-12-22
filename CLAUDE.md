@@ -60,7 +60,14 @@ Hints are plain Markdown with no build step. The extracted hint files still need
 
 DuckDB facts to get right: `7 / 2` is `3.5`, `10 / 0` is `inf`, `range` leaves out its end and `generate_series` includes it, both return TIMESTAMP for dates, `isodow` gives Saturday 6 and Sunday 7.
 
-To copy shell output into a lesson, use the venv's DuckDB and turn the agent format off: `.venv/bin/duckdb -no-agent playground/<id>.duckdb`.
+To copy shell output into a lesson, build the database first, then use the venv's DuckDB with the agent format off:
+
+```bash
+.venv/bin/python play.py <id> </dev/null
+.venv/bin/duckdb -no-agent playground/<id>.duckdb -c ".read solutions/stageN/<id>.sql" -c "SELECT ..."
+```
+
+The database starts with the app tables and the `setup` tables of that exercise. The `.read` line adds the exercise's own result; leave it out if you do not need it. `.tables` prints colour codes even into a pipe: remove them with `| sed $'s/\x1b\\[[0-9;]*m//g'`.
 
 ## Check rules
 
