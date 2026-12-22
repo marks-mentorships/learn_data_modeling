@@ -25,7 +25,7 @@ The course runs on the shared engine, [learn_engine](https://github.com/marks-me
 
 `python extract_spec.py [id ...]` writes the exercise, original, solution and wrong-answer files from `SPEC.md`, for all exercises or only the ids you name. It overwrites those files. It writes a hint file only when there is none, so edit existing hints by hand.
 
-Hints are plain Markdown with no build step. The extracted hint files still need work: put the SQL of Hint 3 in a code block.
+Hints are plain Markdown with no build step. In an extracted hint file, put the SQL of Hint 3 in a code block.
 
 ## Writing style
 
