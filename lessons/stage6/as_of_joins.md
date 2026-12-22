@@ -110,33 +110,43 @@ There are two honest questions about the same money.
 - Revenue by room type **as booked**: join the fact on `listing_key`.
 - Revenue by **today's** room type: go from that version to the current row of the same listing, through `listing_id`.
 
+Booking 43 points at key 13. Its room type as booked comes from that row:
+
 ```sql
-SELECT f.booking_id,
-       booked.room_type AS room_type_when_booked,
-       cur.room_type    AS room_type_now,
-       f.amount_vnd
-FROM fct_bookings f
-JOIN dim_listing_history AS booked ON booked.listing_key = f.listing_key
-JOIN dim_listing_history AS cur
-  ON cur.listing_id = booked.listing_id AND cur.is_current
-WHERE f.booking_id IN (43, 87, 328)
-ORDER BY f.booking_id;
+SELECT listing_key, listing_id, room_type
+FROM dim_listing_history
+WHERE listing_key = 13;
 ```
 
 ```
-┌────────────┬───────────────────────┬───────────────┬────────────┐
-│ booking_id │ room_type_when_booked │ room_type_now │ amount_vnd │
-│   int32    │        varchar        │    varchar    │   int64    │
-├────────────┼───────────────────────┼───────────────┼────────────┤
-│         43 │ private room          │ entire home   │    3000000 │
-│         87 │ entire home           │ entire home   │    1400000 │
-│        328 │ entire home           │ entire home   │    2700000 │
-└────────────┴───────────────────────┴───────────────┴────────────┘
+┌─────────────┬────────────┬──────────────┐
+│ listing_key │ listing_id │  room_type   │
+│    int64    │   int32    │   varchar    │
+├─────────────┼────────────┼──────────────┤
+│          13 │          8 │ private room │
+└─────────────┴────────────┴──────────────┘
 ```
 
-Booking 43 is private room money in the first report and entire home money in the second. The total is the same in both. Only the split changes.
+Today's room type comes from the current row of the same listing, 8:
 
-`AND cur.is_current` matters. Without it, each booking matches every version of its listing.
+```sql
+SELECT listing_key, listing_id, room_type
+FROM dim_listing_history
+WHERE listing_id = 8 AND is_current;
+```
+
+```
+┌─────────────┬────────────┬─────────────┐
+│ listing_key │ listing_id │  room_type  │
+│    int64    │   int32    │   varchar   │
+├─────────────┼────────────┼─────────────┤
+│          15 │          8 │ entire home │
+└─────────────┴────────────┴─────────────┘
+```
+
+Booking 43 is private room money in the first report and entire home money in the second. The total of each report is the same. Only the split changes.
+
+`AND is_current` matters. Without it, a booking matches every version of its listing.
 
 ## Say which one you used
 

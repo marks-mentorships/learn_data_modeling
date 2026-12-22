@@ -21,33 +21,37 @@ SELECT l.id AS listing_id, l.title, c.city_name, c.region, l.room_type, l.nightl
 FROM app.listings_20200701 l
 JOIN app.cities c ON c.id = l.city_id;
 </code></pre>
-<p>Listing 3 has a new price in it: 1,250,000. Here is listing 3 before the load:</p>
-<pre><code class="language-sql">SELECT listing_key, room_type, nightly_price_vnd, valid_from, valid_to, is_current
-FROM dim_listing_history
+<p>To keep this page short, we practise on <code>price_history</code>. It is a copy of <code>dim_listing_history</code> with the price as the only tracked value. The exercise tracks <code>room_type</code> too, and has the other columns.</p>
+<pre><code class="language-sql">CREATE TABLE price_history AS
+SELECT listing_key, listing_id, nightly_price_vnd, valid_from, valid_to, is_current
+FROM dim_listing_history;
+</code></pre>
+<p>Listing 3 has a new price in the export: 1,250,000. Here is listing 3 before the load:</p>
+<pre><code class="language-sql">SELECT listing_key, nightly_price_vnd, valid_from, valid_to, is_current
+FROM price_history
 WHERE listing_id = 3
 ORDER BY valid_from;
 </code></pre>
-<pre><code>┌─────────────┬──────────────┬───────────────────┬────────────┬────────────┬────────────┐
-│ listing_key │  room_type   │ nightly_price_vnd │ valid_from │  valid_to  │ is_current │
-│    int64    │   varchar    │       int64       │    date    │    date    │  boolean   │
-├─────────────┼──────────────┼───────────────────┼────────────┼────────────┼────────────┤
-│           4 │ entire home  │           1100000 │ 2019-10-11 │ 2020-01-20 │ false      │
-│           5 │ entire home  │           1250000 │ 2020-01-20 │ 2020-04-15 │ false      │
-│           6 │ private room │           1150000 │ 2020-04-15 │ 9999-12-31 │ true       │
-└─────────────┴──────────────┴───────────────────┴────────────┴────────────┴────────────┘
+<pre><code>┌─────────────┬───────────────────┬────────────┬────────────┬────────────┐
+│ listing_key │ nightly_price_vnd │ valid_from │  valid_to  │ is_current │
+│    int64    │       int64       │    date    │    date    │  boolean   │
+├─────────────┼───────────────────┼────────────┼────────────┼────────────┤
+│           4 │           1100000 │ 2019-10-11 │ 2020-01-20 │ false      │
+│           5 │           1250000 │ 2020-01-20 │ 2020-04-15 │ false      │
+│           6 │           1150000 │ 2020-04-15 │ 9999-12-31 │ true       │
+└─────────────┴───────────────────┴────────────┴────────────┴────────────┘
 </code></pre>
 <h2>Step 1: close</h2>
 <p>For each current row whose values differ from the export, set <code>valid_to</code> to the load day and <code>is_current</code> to false. <code>UPDATE ... FROM</code> updates a table with values from a second one.</p>
-<pre><code class="language-sql">UPDATE dim_listing_history AS h
+<pre><code class="language-sql">UPDATE price_history AS h
 SET valid_to = DATE '2020-07-01', is_current = false
 FROM incoming i
 WHERE i.listing_id = h.listing_id
   AND h.is_current
-  AND (i.room_type IS DISTINCT FROM h.room_type
-       OR i.nightly_price_vnd IS DISTINCT FROM h.nightly_price_vnd);
+  AND i.nightly_price_vnd IS DISTINCT FROM h.nightly_price_vnd;
 
 SELECT listing_key, nightly_price_vnd, valid_from, valid_to, is_current
-FROM dim_listing_history
+FROM price_history
 WHERE listing_id = 3
 ORDER BY valid_from;
 </code></pre>
@@ -64,22 +68,19 @@ ORDER BY valid_from;
 <h2>Step 2: insert</h2>
 <p>Add a row for each listing in the export that has no current row. That one rule covers both cases: changed listings, which you closed a moment ago, and new listings.</p>
 <p><code>NOT EXISTS</code> is true when its subquery returns no rows.</p>
-<pre><code class="language-sql">INSERT INTO dim_listing_history
-  (listing_key, listing_id, title, city_name, region, room_type,
-   nightly_price_vnd, valid_from, valid_to, is_current)
-SELECT (SELECT max(listing_key) FROM dim_listing_history)
+<pre><code class="language-sql">INSERT INTO price_history
+SELECT (SELECT max(listing_key) FROM price_history)
          + row_number() OVER (ORDER BY i.listing_id),
-       i.listing_id, i.title, i.city_name, i.region, i.room_type,
-       i.nightly_price_vnd,
+       i.listing_id, i.nightly_price_vnd,
        DATE '2020-07-01', DATE '9999-12-31', true
 FROM incoming i
 WHERE NOT EXISTS (
-  SELECT 1 FROM dim_listing_history h
+  SELECT 1 FROM price_history h
   WHERE h.listing_id = i.listing_id AND h.is_current
 );
 
 SELECT listing_key, nightly_price_vnd, valid_from, valid_to, is_current
-FROM dim_listing_history
+FROM price_history
 WHERE listing_id = 3
 ORDER BY valid_from;
 </code></pre>
@@ -108,42 +109,20 @@ ORDER BY valid_from;
 └────────────────┴──────────────────┴───────────┘
 </code></pre>
 <h2>New keys</h2>
-<p><code>(SELECT max(listing_key) FROM dim_listing_history)</code> is the highest key so far. <code>row_number()</code> adds 1, 2, 3 on top of it. Never renumber old rows: facts point at them.</p>
+<p><code>(SELECT max(listing_key) FROM price_history)</code> is the highest key so far. <code>row_number()</code> adds 1, 2, 3 on top of it. Never renumber old rows: facts point at them.</p>
 <h2>Safe to run twice</h2>
-<p>Run both statements again. Then count the rows:</p>
-<pre><code class="language-sql">UPDATE dim_listing_history AS h
-SET valid_to = DATE '2020-07-01', is_current = false
-FROM incoming i
-WHERE i.listing_id = h.listing_id
-  AND h.is_current
-  AND (i.room_type IS DISTINCT FROM h.room_type
-       OR i.nightly_price_vnd IS DISTINCT FROM h.nightly_price_vnd);
-
-INSERT INTO dim_listing_history
-  (listing_key, listing_id, title, city_name, region, room_type,
-   nightly_price_vnd, valid_from, valid_to, is_current)
-SELECT (SELECT max(listing_key) FROM dim_listing_history)
-         + row_number() OVER (ORDER BY i.listing_id),
-       i.listing_id, i.title, i.city_name, i.region, i.room_type,
-       i.nightly_price_vnd,
-       DATE '2020-07-01', DATE '9999-12-31', true
-FROM incoming i
-WHERE NOT EXISTS (
-  SELECT 1 FROM dim_listing_history h
-  WHERE h.listing_id = i.listing_id AND h.is_current
-);
-
-SELECT count(*) AS n_rows, count(*) FILTER (WHERE is_current) AS n_current
-FROM dim_listing_history;
+<p>Run both statements from step 1 and step 2 again. Then count the rows:</p>
+<pre><code class="language-sql">SELECT count(*) AS n_rows, count(*) FILTER (WHERE is_current) AS n_current
+FROM price_history;
 </code></pre>
 <pre><code>┌────────┬───────────┐
 │ n_rows │ n_current │
 │ int64  │   int64   │
 ├────────┼───────────┤
-│     44 │        25 │
+│     43 │        25 │
 └────────┴───────────┘
 </code></pre>
-<p>The table had 40 rows before the first load and 44 after it. The second run added nothing: no row differs, and every listing in the export has a current row. A step that gives the same result however many times you run it is called <strong>idempotent</strong>. A load that failed halfway can then be run again.</p>
+<p>The table had 40 rows before the first load and 43 after it. The second run added nothing: no row differs, and every listing in the export has a current row. A step that gives the same result however many times you run it is called <strong>idempotent</strong>. A load that failed halfway can then be run again.</p>
 <p>Listing 24 is not in the export. Neither statement touches it, so its last row stays current. <code>count(*) FILTER (WHERE ...)</code> counts only the rows that pass the test.</p>
 <h2>Why not one MERGE</h2>
 <p>A changed listing needs two things: an update of the old row and a new row. In a <code>MERGE</code>, each matched pair of rows gets only the first <code>WHEN</code> clause that applies. Here is a small copy of listing 3:</p>
@@ -177,7 +156,7 @@ SELECT * FROM history;
 <pre><code class="language-sql">SELECT listing_key, valid_from, valid_to,
        lead(valid_from) OVER (ORDER BY valid_from) AS next_from,
        is_current
-FROM dim_listing_history
+FROM price_history
 WHERE listing_id = 3
 ORDER BY valid_from;
 </code></pre>

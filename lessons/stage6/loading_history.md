@@ -15,24 +15,32 @@ FROM app.listings_20200701 l
 JOIN app.cities c ON c.id = l.city_id;
 ```
 
-Listing 3 has a new price in it: 1,250,000. Here is listing 3 before the load:
+To keep this page short, we practise on `price_history`. It is a copy of `dim_listing_history` with the price as the only tracked value. The exercise tracks `room_type` too, and has the other columns.
 
 ```sql
-SELECT listing_key, room_type, nightly_price_vnd, valid_from, valid_to, is_current
-FROM dim_listing_history
+CREATE TABLE price_history AS
+SELECT listing_key, listing_id, nightly_price_vnd, valid_from, valid_to, is_current
+FROM dim_listing_history;
+```
+
+Listing 3 has a new price in the export: 1,250,000. Here is listing 3 before the load:
+
+```sql
+SELECT listing_key, nightly_price_vnd, valid_from, valid_to, is_current
+FROM price_history
 WHERE listing_id = 3
 ORDER BY valid_from;
 ```
 
 ```
-┌─────────────┬──────────────┬───────────────────┬────────────┬────────────┬────────────┐
-│ listing_key │  room_type   │ nightly_price_vnd │ valid_from │  valid_to  │ is_current │
-│    int64    │   varchar    │       int64       │    date    │    date    │  boolean   │
-├─────────────┼──────────────┼───────────────────┼────────────┼────────────┼────────────┤
-│           4 │ entire home  │           1100000 │ 2019-10-11 │ 2020-01-20 │ false      │
-│           5 │ entire home  │           1250000 │ 2020-01-20 │ 2020-04-15 │ false      │
-│           6 │ private room │           1150000 │ 2020-04-15 │ 9999-12-31 │ true       │
-└─────────────┴──────────────┴───────────────────┴────────────┴────────────┴────────────┘
+┌─────────────┬───────────────────┬────────────┬────────────┬────────────┐
+│ listing_key │ nightly_price_vnd │ valid_from │  valid_to  │ is_current │
+│    int64    │       int64       │    date    │    date    │  boolean   │
+├─────────────┼───────────────────┼────────────┼────────────┼────────────┤
+│           4 │           1100000 │ 2019-10-11 │ 2020-01-20 │ false      │
+│           5 │           1250000 │ 2020-01-20 │ 2020-04-15 │ false      │
+│           6 │           1150000 │ 2020-04-15 │ 9999-12-31 │ true       │
+└─────────────┴───────────────────┴────────────┴────────────┴────────────┘
 ```
 
 ## Step 1: close
@@ -40,16 +48,15 @@ ORDER BY valid_from;
 For each current row whose values differ from the export, set `valid_to` to the load day and `is_current` to false. `UPDATE ... FROM` updates a table with values from a second one.
 
 ```sql
-UPDATE dim_listing_history AS h
+UPDATE price_history AS h
 SET valid_to = DATE '2020-07-01', is_current = false
 FROM incoming i
 WHERE i.listing_id = h.listing_id
   AND h.is_current
-  AND (i.room_type IS DISTINCT FROM h.room_type
-       OR i.nightly_price_vnd IS DISTINCT FROM h.nightly_price_vnd);
+  AND i.nightly_price_vnd IS DISTINCT FROM h.nightly_price_vnd;
 
 SELECT listing_key, nightly_price_vnd, valid_from, valid_to, is_current
-FROM dim_listing_history
+FROM price_history
 WHERE listing_id = 3
 ORDER BY valid_from;
 ```
@@ -74,22 +81,19 @@ Add a row for each listing in the export that has no current row. That one rule 
 `NOT EXISTS` is true when its subquery returns no rows.
 
 ```sql
-INSERT INTO dim_listing_history
-  (listing_key, listing_id, title, city_name, region, room_type,
-   nightly_price_vnd, valid_from, valid_to, is_current)
-SELECT (SELECT max(listing_key) FROM dim_listing_history)
+INSERT INTO price_history
+SELECT (SELECT max(listing_key) FROM price_history)
          + row_number() OVER (ORDER BY i.listing_id),
-       i.listing_id, i.title, i.city_name, i.region, i.room_type,
-       i.nightly_price_vnd,
+       i.listing_id, i.nightly_price_vnd,
        DATE '2020-07-01', DATE '9999-12-31', true
 FROM incoming i
 WHERE NOT EXISTS (
-  SELECT 1 FROM dim_listing_history h
+  SELECT 1 FROM price_history h
   WHERE h.listing_id = i.listing_id AND h.is_current
 );
 
 SELECT listing_key, nightly_price_vnd, valid_from, valid_to, is_current
-FROM dim_listing_history
+FROM price_history
 WHERE listing_id = 3
 ORDER BY valid_from;
 ```
@@ -129,37 +133,15 @@ SELECT NULL <> 900000 AS with_not_equal,
 
 ## New keys
 
-`(SELECT max(listing_key) FROM dim_listing_history)` is the highest key so far. `row_number()` adds 1, 2, 3 on top of it. Never renumber old rows: facts point at them.
+`(SELECT max(listing_key) FROM price_history)` is the highest key so far. `row_number()` adds 1, 2, 3 on top of it. Never renumber old rows: facts point at them.
 
 ## Safe to run twice
 
-Run both statements again. Then count the rows:
+Run both statements from step 1 and step 2 again. Then count the rows:
 
 ```sql
-UPDATE dim_listing_history AS h
-SET valid_to = DATE '2020-07-01', is_current = false
-FROM incoming i
-WHERE i.listing_id = h.listing_id
-  AND h.is_current
-  AND (i.room_type IS DISTINCT FROM h.room_type
-       OR i.nightly_price_vnd IS DISTINCT FROM h.nightly_price_vnd);
-
-INSERT INTO dim_listing_history
-  (listing_key, listing_id, title, city_name, region, room_type,
-   nightly_price_vnd, valid_from, valid_to, is_current)
-SELECT (SELECT max(listing_key) FROM dim_listing_history)
-         + row_number() OVER (ORDER BY i.listing_id),
-       i.listing_id, i.title, i.city_name, i.region, i.room_type,
-       i.nightly_price_vnd,
-       DATE '2020-07-01', DATE '9999-12-31', true
-FROM incoming i
-WHERE NOT EXISTS (
-  SELECT 1 FROM dim_listing_history h
-  WHERE h.listing_id = i.listing_id AND h.is_current
-);
-
 SELECT count(*) AS n_rows, count(*) FILTER (WHERE is_current) AS n_current
-FROM dim_listing_history;
+FROM price_history;
 ```
 
 ```
@@ -167,11 +149,11 @@ FROM dim_listing_history;
 │ n_rows │ n_current │
 │ int64  │   int64   │
 ├────────┼───────────┤
-│     44 │        25 │
+│     43 │        25 │
 └────────┴───────────┘
 ```
 
-The table had 40 rows before the first load and 44 after it. The second run added nothing: no row differs, and every listing in the export has a current row. A step that gives the same result however many times you run it is called **idempotent**. A load that failed halfway can then be run again.
+The table had 40 rows before the first load and 43 after it. The second run added nothing: no row differs, and every listing in the export has a current row. A step that gives the same result however many times you run it is called **idempotent**. A load that failed halfway can then be run again.
 
 Listing 24 is not in the export. Neither statement touches it, so its last row stays current. `count(*) FILTER (WHERE ...)` counts only the rows that pass the test.
 
@@ -217,7 +199,7 @@ After a load, three rules must hold for each listing:
 SELECT listing_key, valid_from, valid_to,
        lead(valid_from) OVER (ORDER BY valid_from) AS next_from,
        is_current
-FROM dim_listing_history
+FROM price_history
 WHERE listing_id = 3
 ORDER BY valid_from;
 ```

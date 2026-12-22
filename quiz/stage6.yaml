@@ -42,7 +42,7 @@ questions:
   prompt: 'A manager asks: "How much did we earn, over all time, from listings that are private rooms today?" How do you get the room type?'
   options:
     a: From the version that `listing_key` points at
-    b: From the current row of the same `listing_id`
+    b: From the current row of that `listing_id`
     c: From the oldest row of the same `listing_id`
     d: From every row of the listing, then add them
   answer: b
@@ -89,10 +89,10 @@ questions:
   type: multiple_choice
   prompt: Why must a load never renumber the old rows of a history table?
   options:
-    a: Facts hold those keys and would point wrong
+    a: The `valid_from` dates would change with the keys
     b: DuckDB cannot change a number once it is stored
-    c: The `valid_from` dates would change with the keys
+    c: Facts hold those keys and would point elsewhere
     d: Keys must be in the same order as listing ids
-  answer: a
+  answer: c
   explanation: A fact holds `listing_key`. If the key moves to another row, the fact reads another version, or none.
   related_item: scd2_load
