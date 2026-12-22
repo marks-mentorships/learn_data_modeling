@@ -8,7 +8,7 @@ The **grain** of a table is what one row stands for. Always say it as "one row p
 
 - `app.bookings`: one row per booking.
 - `app.listing_hosts`: one row per listing and host.
-- `app.listing_changes`: one row per listing and change date.
+- `app.listing_changes`: one row per change to a listing.
 
 ![Three tables with one row circled in each. In bookings the circled row is one booking. In listing_hosts it is one listing plus one host. In listing_changes it is one change to one listing.](../../images/stage1/grain/01_one_row_means.png)
 

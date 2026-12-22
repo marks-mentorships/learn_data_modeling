@@ -17,7 +17,7 @@ questions:
   - id: stage1_02
     difficulty: easy
     type: multiple_choice
-    prompt: "`listing_hosts` has the columns `listing_id, host_id, share_pct`. Three of its rows are `(3, 3, 100)`, `(4, 2, 60)` and `(4, 5, 40)`. What is its grain?"
+    prompt: "`listing_hosts` has the columns `listing_id, host_id, share_pct`. Four of its rows are `(2, 2, 100)`, `(3, 3, 100)`, `(4, 2, 60)` and `(4, 5, 40)`. What is its grain?"
     options:
       a: "One row per listing"
       b: "One row per host"
@@ -25,7 +25,7 @@ questions:
       d: "One row per listing and host"
     answer: d
     explanation: |
-      Listing 4 has two rows, one for each host, so the listing alone is not enough. A host can also look after more than one listing. The pair says what a row is.
+      Listing 4 has two rows, one for each host, and host 2 has two listings. So neither column is enough alone. The pair says what a row is.
     related_item: find_the_grain
 
   - id: stage1_03
