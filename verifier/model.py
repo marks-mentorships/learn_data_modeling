@@ -82,6 +82,8 @@ def _show(row) -> str:
             return "NULL"
         if isinstance(v, float):
             return f"{v:.4f}".rstrip("0").rstrip(".")
+        if isinstance(v, str) and v.isdigit():
+            return f"'{v}'"  # so that text '20200104' does not look like the number 20200104
         return v.isoformat(" ") if isinstance(v, datetime) else v.isoformat() if isinstance(v, date) else str(v)
     return "(" + ", ".join(one(v) for v in row) + ")"
 
@@ -131,7 +133,9 @@ def _check_matches(rule, con, ref):
     if not extra and not missing:
         return rule["name"], ""
     if rule.get("hide"):
-        return rule["name"], f"{len(missing)} of {sum(want.values())} row(s) are wrong or missing"
+        parts = [f"{len(missing)} of {sum(want.values())} row(s) are wrong or missing"] if missing else []
+        parts += [f"{len(extra) - len(missing)} row(s) too many"] if len(extra) > len(missing) else []
+        return rule["name"], "; ".join(parts)
     parts = [f"{len(extra)} unexpected row(s), for example {_show(extra[0])}"] if extra else []
     parts += [f"{len(missing)} expected row(s) missing, for example {_show(missing[0])}"] if missing else []
     return rule["name"], "; ".join(parts)

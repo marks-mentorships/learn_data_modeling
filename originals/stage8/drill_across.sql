@@ -13,7 +13,8 @@
 --     bookings               any state (0 when none)
 --     tickets                (0 when none)
 --     tickets_per_booking    tickets divided by bookings, NULL when there
---                            were no bookings
+--                            were no bookings. You may round it to 2
+--                            decimals.
 --
 -- Check it: press v. bookings adds up to 358 and tickets to 65.
 

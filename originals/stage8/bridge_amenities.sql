@@ -10,9 +10,9 @@
 --      with one row per amenity and the columns
 --        amenity_name
 --        revenue_vnd    revenue of the listings that have the amenity
---   2. Create the table wifi_or_pool with one row and one column
---        revenue_vnd    revenue of the listings with wifi, a pool, or both,
---                       with every booking counted once
+--   2. Create the table kitchen_or_pool with one row and one column
+--        revenue_vnd    revenue of the listings with a kitchen, a pool, or
+--                       both, with every booking counted once
 --
 -- Check it: press v. The rows of the first table add up to more than the total
 -- revenue. That is expected: a listing with four amenities is in four rows.
@@ -27,8 +27,8 @@ JOIN app.amenities a         ON a.id = x.amenity_id
 WHERE f.state = 'checked_out'
 GROUP BY a.amenity_name;
 
-CREATE OR REPLACE TABLE wifi_or_pool AS
+CREATE OR REPLACE TABLE kitchen_or_pool AS
 SELECT sum(revenue_vnd) AS revenue_vnd
 FROM amenity_revenue
-WHERE amenity_name IN ('wifi', 'pool');
--- TODO: a listing with wifi AND a pool is counted twice in this second table
+WHERE amenity_name IN ('kitchen', 'pool');
+-- TODO: a listing with a kitchen AND a pool is counted twice in this second table

@@ -16,9 +16,9 @@ The **grain** of a table is what one row stands for. Always say it as "one row p
 
 The columns that make a row unique are the grain written as columns. That set of columns is the **key**.
 
-Sometimes it is one column. `app.countries` has one row per country, and `country_code` is its key.
+Sometimes it is one column. `app.users` has one row per account, and `email` is its key.
 
-Sometimes it takes several. `app.listing_amenities` has one row per listing and amenity, so its key is `listing_id, amenity_id`.
+Sometimes it takes several. `app.listing_hosts` has one row per listing and host, so its key is `listing_id, host_id`.
 
 Many app tables also have an `id` column. It is unique, but it does not tell you what a row is.
 

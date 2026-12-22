@@ -85,7 +85,7 @@ ORDER BY id;
 │    44 │       5 │          2 │      1 │      2 │ web      │ checked_out │    1500000 │
 └───────┴─────────┴────────────┴────────┴────────┴──────────┴─────────────┴────────────┘
 </code></pre>
-<p>All 12 columns of the table, sorted into roles:</p>
+<p>Seven of the 12 columns, sorted into roles. You sort the other five in the next exercise.</p>
 <table>
 <thead>
 <tr>
@@ -101,16 +101,6 @@ ORDER BY id;
 <td>It identifies the booking and has no table of its own</td>
 </tr>
 <tr>
-<td><code>user_id</code></td>
-<td>key</td>
-<td>Points at a guest</td>
-</tr>
-<tr>
-<td><code>listing_id</code></td>
-<td>key</td>
-<td>Points at a listing</td>
-</tr>
-<tr>
 <td><code>created_at</code></td>
 <td>key</td>
 <td>Its day points at a date. Stage 3 builds the date dimension</td>
@@ -121,29 +111,14 @@ ORDER BY id;
 <td>Also points at a date</td>
 </tr>
 <tr>
-<td><code>nights</code></td>
-<td>measure</td>
-<td>You can total the nights</td>
-</tr>
-<tr>
-<td><code>adults</code></td>
-<td>measure</td>
-<td>You can total the guests</td>
-</tr>
-<tr>
 <td><code>children</code></td>
 <td>measure</td>
-<td>Same as <code>adults</code></td>
+<td>You can total the children over many bookings</td>
 </tr>
 <tr>
 <td><code>babies</code></td>
 <td>measure</td>
-<td>Same as <code>adults</code></td>
-</tr>
-<tr>
-<td><code>amount_vnd</code></td>
-<td>measure</td>
-<td>You can total the money</td>
+<td>Same as <code>children</code></td>
 </tr>
 <tr>
 <td><code>platform</code></td>

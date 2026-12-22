@@ -6,7 +6,7 @@ A **fact table** can have three different shapes. This lesson shows two of them.
 
 A **transaction fact** has one row per event. The row is written once, when the event happens.
 
-`fct_bookings` is one: one row per booking. `app.payments` has the same shape: one row per payment or refund.
+`fct_bookings` is one: one row per booking. (Its `state` can still change. The course rebuilds the table, so `state` shows the value at the time of the copy.) `app.payments` has the same shape: one row per payment or refund.
 
 A transaction fact is good for "how many" and "how much". How many bookings were made in March? How much money came in?
 

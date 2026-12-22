@@ -200,7 +200,9 @@ for _ in range(69):
                     pick(["refund", "check-in", "noise", "cleaning", "price"])))
 last_sg = [b for b in stayed if b[2] in (17, 22)][-1]
 tickets.append((datetime(2020, 6, 9, 14, 5), last_sg[1], last_sg[2], "refund"))
-tickets = [(i + 1, u, l, t, topic) for i, (t, u, l, topic) in enumerate(sorted(tickets))]
+tickets = [[i + 1, u, l, t, topic] for i, (t, u, l, topic) in enumerate(sorted(tickets))]
+# planted, without using a random number: no user on ticket 20, a deleted user on ticket 50
+tickets[19][1], tickets[49][1] = "", 81
 
 # the export taken one day later: 3 listings changed, 1 is new, 1 (id 24) is gone, 20 did not change
 next_day = [list(r) for r in listings]

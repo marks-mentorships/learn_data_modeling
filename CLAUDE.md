@@ -166,4 +166,4 @@ uv run modeling-learn lint                       # curriculum, files and quizzes
 - Checks run in memory, so they can run at the same time. `progress.txt` is shared: set `STATE_DIR` to your own scratch folder before you run `modeling-learn`. Do not run `modeling-learn reset`: it restores every exercise and deletes `playground/`.
 - Do not run `play.py` for the same exercise in two places at once: both write `playground/<id>.duckdb`.
 - Do not edit `data/`, `verifier/`, `cli/`, `curriculum.yaml`, `play.py`, the tests or another stage. Do not rename or reorder items.
-- Link only to public repos under `https://github.com/marks-mentorships/`. Never link to `learn_dbt`, `learn_airflow` or `learn_spark`.
+- Link only to public repos under `https://github.com/marks-mentorships/`. Open a link before you commit it.

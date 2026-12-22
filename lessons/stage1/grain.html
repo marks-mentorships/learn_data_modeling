@@ -23,8 +23,8 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 <p><img alt="Three tables with one row circled in each. In bookings the circled row is one booking. In listing_hosts it is one listing plus one host. In listing_changes it is one change to one listing." src="../../images/stage1/grain/01_one_row_means.png" /></p>
 <h2>Grain and key</h2>
 <p>The columns that make a row unique are the grain written as columns. That set of columns is the <strong>key</strong>.</p>
-<p>Sometimes it is one column. <code>app.countries</code> has one row per country, and <code>country_code</code> is its key.</p>
-<p>Sometimes it takes several. <code>app.listing_amenities</code> has one row per listing and amenity, so its key is <code>listing_id, amenity_id</code>.</p>
+<p>Sometimes it is one column. <code>app.users</code> has one row per account, and <code>email</code> is its key.</p>
+<p>Sometimes it takes several. <code>app.listing_hosts</code> has one row per listing and host, so its key is <code>listing_id, host_id</code>.</p>
 <p>Many app tables also have an <code>id</code> column. It is unique, but it does not tell you what a row is.</p>
 <h2>Test a claimed grain</h2>
 <p>Group by the columns you claim are the key. Keep the groups with more than one row. If no rows come back, the claim holds in this data.</p>

@@ -48,7 +48,9 @@ SELECT * FROM dim_city ORDER BY city_key;
 │        6 │       6 │ Singapore        │
 └──────────┴─────────┴──────────────────┘
 </code></pre>
-<p>Notice that <code>city_key</code> and <code>city_id</code> differ. If you mix them up, you see it at once. For the same reason, the course numbers guests in the order of <code>email</code>.</p>
+<p>Notice that <code>city_key</code> and <code>city_id</code> are different numbers for most cities. If you mix them up, facts point at the wrong city, and a check can catch it. Da Nang and Singapore have the same number in both columns, by luck: for them a mix-up stays hidden.</p>
+<p>The course numbers guests in the order of <code>email</code>. No guest gets a key equal to the id, so a mix-up always shows.</p>
+<p><code>TEMP</code> means that the table is gone when you close the shell.</p>
 <h2>The unknown member</h2>
 <p>The extra row with key <code>-1</code> and the text <code>Unknown</code> is the <strong>unknown member</strong>. A fact with no match gets <code>-1</code>, never NULL.</p>
 <p>In this app, 9 bookings have no <code>user_id</code>. Another 15 point at a user who was deleted (ids 81 to 83).</p>

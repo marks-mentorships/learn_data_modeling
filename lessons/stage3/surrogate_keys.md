@@ -46,7 +46,11 @@ SELECT * FROM dim_city ORDER BY city_key;
 └──────────┴─────────┴──────────────────┘
 ```
 
-Notice that `city_key` and `city_id` differ. If you mix them up, you see it at once. For the same reason, the course numbers guests in the order of `email`.
+Notice that `city_key` and `city_id` are different numbers for most cities. If you mix them up, facts point at the wrong city, and a check can catch it. Da Nang and Singapore have the same number in both columns, by luck: for them a mix-up stays hidden.
+
+The course numbers guests in the order of `email`. No guest gets a key equal to the id, so a mix-up always shows.
+
+`TEMP` means that the table is gone when you close the shell.
 
 ## The unknown member
 

@@ -12,7 +12,7 @@
 --     opened_date_key   the day of opened_at, such as 20200104
 --     topic
 --
--- Check it: press v. Expect 70 rows.
+-- Check it: press v. Expect 70 rows, 2 of them with guest_key -1.
 
 -- one row per ticket
 CREATE OR REPLACE TABLE fct_tickets AS

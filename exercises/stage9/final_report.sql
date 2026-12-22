@@ -13,6 +13,7 @@
 --     avg_rating          average of all ratings in the region
 --     review_rate         reviews divided by stays
 --     tickets             number of tickets
+--   You may round avg_rating and review_rate to 2 decimals.
 --
 -- Remember: aggregate first, then join. Divide last.
 --

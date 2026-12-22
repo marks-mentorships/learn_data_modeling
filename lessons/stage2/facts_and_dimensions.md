@@ -103,20 +103,15 @@ ORDER BY id;
 └───────┴─────────┴────────────┴────────┴────────┴──────────┴─────────────┴────────────┘
 ```
 
-All 12 columns of the table, sorted into roles:
+Seven of the 12 columns, sorted into roles. You sort the other five in the next exercise.
 
 | Column | Role | Why |
 |---|---|---|
 | `id` | degenerate dimension | It identifies the booking and has no table of its own |
-| `user_id` | key | Points at a guest |
-| `listing_id` | key | Points at a listing |
 | `created_at` | key | Its day points at a date. Stage 3 builds the date dimension |
 | `check_in` | key | Also points at a date |
-| `nights` | measure | You can total the nights |
-| `adults` | measure | You can total the guests |
-| `children` | measure | Same as `adults` |
-| `babies` | measure | Same as `adults` |
-| `amount_vnd` | measure | You can total the money |
+| `children` | measure | You can total the children over many bookings |
+| `babies` | measure | Same as `children` |
 | `platform` | attribute | You group by it. It stays on the fact table |
 | `state` | attribute | You filter on it. It stays on the fact table |
 

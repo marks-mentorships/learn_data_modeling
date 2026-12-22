@@ -107,6 +107,8 @@ Bookings by state: 310 `checked_out`, 50 `cancelled`, 27 `confirmed`, 7 `pending
 | Stays that are open, confirmed or cancelled | NULL milestones |
 | Host shares that sum to 100 per listing, not always equal | Missing or equal weights |
 | Listing 18 has no amenities | Inner join to a bridge |
+| Every listing with a pool has wifi, so never ask for "wifi or pool" | A filter on one amenity gives the same answer |
+| Ticket 20 has no user and ticket 50 a deleted one (81) | An inner join from tickets to guests |
 | Export of 2020-07-01: listings 3, 9 and 15 changed, 25 is new, 24 is gone, 20 did not change | Type 1 and type 2 loads, and rebuilding from the export |
 
 ## How an exercise is checked
@@ -127,7 +129,7 @@ For every check it builds two new DuckDB databases in memory. Both get `data/loa
 
 Values are compared by meaning: all numbers as floats rounded to 4 places, a TIMESTAMP at midnight equals its DATE.
 
-`unique` and `relationship` can pass on a table that lost rows, so they always come with a `matches` or `no_rows` rule. Surrogate key values are never the only proof: the rules join through the dimension and compare the app's own ids. Two exercises fix the key order in the task, so there the values are compared too.
+`unique` and `relationship` can pass on a table that lost rows, so they always come with a `matches` or `no_rows` rule. Surrogate key values are never the only proof: the rules join through the dimension and compare the app's own ids. `dim_guest_keyed` and `scd2_build` fix the key order in the task, so there the values are compared too. `scd2_load` compares the keys of the old versions.
 
 Because `setup` runs the course's own solutions, skipping an exercise or getting it wrong never breaks a later one.
 
@@ -308,7 +310,7 @@ GROUP BY ALL;
 
 **Outline.**
 1. *Definition.* The **grain** of a table is what one row stands for. Say it as "one row per ...".
-2. *Grain and key.* The columns that make a row unique are the grain written as columns. One column (`countries`: `country_code`) or several (`listing_amenities`: `listing_id, amenity_id`).
+2. *Grain and key.* The columns that make a row unique are the grain written as columns. One column (`users`: `email`) or several (`listing_hosts`: `listing_id, host_id`). Do not name the keys of the other tables in `find_the_grain`.
 3. *Test it.* `GROUP BY` the claimed key, `HAVING count(*) > 1`. No rows back means the claim holds in this data. Or compare `count(*)` with `count(DISTINCT (a, b))`.
 4. *Data can agree by luck.* Uniqueness today is evidence. The meaning decides. `full_name` looks like a key until two people share a name.
 5. *Why it comes first.* Every sum and join later depends on it.
@@ -330,7 +332,8 @@ GROUP BY ALL;
 --   Replace each '?' with the column, or the columns separated by a comma,
 --   that identify one row by meaning. Do not answer with the column id: it is
 --   unique, but it does not tell you what a row is.
---   Use as few columns as you can.
+--   Use as few columns as you can. If a code and a name would both work,
+--   answer with the code.
 --
 -- Tip: open the tables with  python play.py find_the_grain  and test an idea:
 --   SELECT listing_id, count(*) FROM app.listing_hosts GROUP BY ALL HAVING count(*) > 1;
@@ -607,7 +610,7 @@ SELECT id AS booking_id, listing_id, check_in + n::INTEGER AS night, amount_vnd 
 
 **Diagram.** One sentence, "revenue by city for entire homes", with arrows from its words to columns: `amount_vnd` in the fact, `city_name` and `room_type` in a dimension.
 
-**Worked example.** The 12 columns of `app.bookings`, sorted into the three roles in a table.
+**Worked example.** The columns of `app.bookings` that are not in `classify_columns`, sorted into roles in a table.
 
 ### `classify_columns` (exercise) Sort columns into roles
 
@@ -1707,7 +1710,34 @@ FROM app.listing_changes c JOIN app.listings l ON l.id = c.listing_id JOIN app.c
 WINDOW w AS (PARTITION BY c.listing_id ORDER BY changed_on);
 ```
 
-**Verifier.** `columns`, `unique` on `listing_key`, `unique` on `listing_id, valid_from`, three `no_rows` rules (no NULL in `valid_to`; exactly one current version per listing; each `valid_to` is the next `valid_from`), then `matches` on every column except the key. The scaffold fails: three columns are missing.
+```sql wrong numbers the keys by start day first
+-- one row per listing and version
+CREATE OR REPLACE TABLE dim_listing_history AS
+WITH versions AS (
+  SELECT listing_id,
+         room_type,
+         nightly_price_vnd,
+         changed_on AS valid_from,
+         lead(changed_on, 1, DATE '9999-12-31')
+           OVER (PARTITION BY listing_id ORDER BY changed_on) AS valid_to
+  FROM app.listing_changes
+)
+SELECT row_number() OVER (ORDER BY v.valid_from, v.listing_id) AS listing_key,
+       v.listing_id,
+       l.title,
+       c.city_name,
+       c.region,
+       v.room_type,
+       v.nightly_price_vnd,
+       v.valid_from,
+       v.valid_to,
+       v.valid_to = DATE '9999-12-31' AS is_current
+FROM versions v
+JOIN app.listings l ON l.id = v.listing_id
+JOIN app.cities c   ON c.id = l.city_id;
+```
+
+**Verifier.** `columns`, `unique` on `listing_key`, `unique` on `listing_id, valid_from`, three `no_rows` rules (no NULL in `valid_to`; exactly one current version per listing; each `valid_to` is the next `valid_from`), `matches` on every column except the key, then `matches` on the key, because the task fixes its order. The scaffold fails: three columns are missing.
 
 **Hints.**
 1. The end of a version is the start of the next version of the same listing. Which window function looks at the next row?
@@ -2051,7 +2081,14 @@ INSERT INTO dim_listing_history SELECT (SELECT max(listing_key) FROM dim_listing
 FROM incoming i WHERE NOT EXISTS (SELECT 1 FROM dim_listing_history h WHERE h.listing_id = i.listing_id AND h.is_current);
 ```
 
-**Verifier.** Setup builds `dim_listing_history`. Rules: `unique` on `listing_key`; `no_rows` for listings with a number of current rows other than one; `matches` on the old versions with their keys (`valid_from` before 2020-07-01), which proves nothing was renumbered; `matches` on all columns except the key; `rerun`; then `unique` and `matches` again. The scaffold runs (it creates the view) and fails: 0 of 4 new rows.
+```sql wrong gives the new rows keys below the old ones
+CREATE OR REPLACE VIEW incoming AS SELECT l.id AS listing_id, l.title, c.city_name, c.region, l.room_type, l.nightly_price_vnd FROM app.listings_20200701 l JOIN app.cities c ON c.id = l.city_id;
+UPDATE dim_listing_history AS h SET valid_to = DATE '2020-07-01', is_current = false FROM incoming i WHERE i.listing_id = h.listing_id AND h.is_current AND (i.room_type <> h.room_type OR i.nightly_price_vnd <> h.nightly_price_vnd);
+INSERT INTO dim_listing_history SELECT 1 - row_number() OVER (), listing_id, title, city_name, region, room_type, nightly_price_vnd, DATE '2020-07-01', DATE '9999-12-31', true
+FROM incoming i WHERE NOT EXISTS (SELECT 1 FROM dim_listing_history h WHERE h.listing_id = i.listing_id AND h.is_current);
+```
+
+**Verifier.** Setup builds `dim_listing_history`. Rules: `unique` on `listing_key`; `no_rows` for listings with a number of current rows other than one; `matches` on the old versions with their keys (`valid_from` before 2020-07-01), which proves nothing was renumbered; `matches` on all columns except the key; `no_rows` for new keys that are not above the old ones; `rerun`; then `unique` and `matches` again. The scaffold runs (it creates the view) and fails: 0 of 4 new rows.
 
 **Hints.**
 1. Do the closing first. After it, "listings with no current row" is exactly the list you must insert: the three you closed, and the new one.
@@ -2447,7 +2484,7 @@ SELECT *, date_diff('day', booked_on, confirmed_on) AS days_to_confirm FROM s;
 --     opened_date_key   the day of opened_at, such as 20200104
 --     topic
 --
--- Check it: press v. Expect 70 rows.
+-- Check it: press v. Expect 70 rows, 2 of them with guest_key -1.
 
 -- one row per ticket
 CREATE OR REPLACE TABLE fct_tickets AS
@@ -2481,6 +2518,12 @@ SELECT t.id AS ticket_id, coalesce(g.guest_key, -1) AS guest_key, h.listing_key,
 FROM app.tickets t LEFT JOIN dim_guest g ON g.guest_id = t.user_id JOIN dim_listing_history h ON h.listing_id = t.listing_id AND h.is_current;
 ```
 
+```sql wrong drops the tickets of unknown guests
+CREATE OR REPLACE TABLE fct_tickets AS
+SELECT t.id AS ticket_id, g.guest_key, h.listing_key, strftime(t.opened_at, '%Y%m%d')::INTEGER AS opened_date_key, t.topic
+FROM app.tickets t JOIN dim_guest g ON g.guest_id = t.user_id JOIN dim_listing_history h ON h.listing_id = t.listing_id AND t.opened_at::DATE >= h.valid_from AND t.opened_at::DATE < h.valid_to;
+```
+
 **Verifier.** `columns`, `unique` on `ticket_id`, `relationship` for the three keys, `matches` on ticket, `guest_id`, `listing_id` and `valid_from` read through the dimensions, `matches` on date and topic. The scaffold fails: `opened_date_key` is missing, and its app ids lead to the wrong guests and listings even where they happen to exist as keys.
 
 **Hints.**
@@ -2508,7 +2551,8 @@ FROM app.tickets t LEFT JOIN dim_guest g ON g.guest_id = t.user_id JOIN dim_list
 --     bookings               any state (0 when none)
 --     tickets                (0 when none)
 --     tickets_per_booking    tickets divided by bookings, NULL when there
---                            were no bookings
+--                            were no bookings. You may round it to 2
+--                            decimals.
 --
 -- Check it: press v. bookings adds up to 358 and tickets to 65.
 
@@ -2559,7 +2603,7 @@ t AS (SELECT city_name, month, count(*) AS tickets FROM fct_tickets f JOIN dim_l
 SELECT city_name, month, bookings, coalesce(tickets, 0) AS tickets, coalesce(tickets, 0) / bookings AS tickets_per_booking FROM b LEFT JOIN t USING (city_name, month);
 ```
 
-**Verifier.** `columns`, `unique` on `city_name, month`, `matches` on the two totals, `matches` on all rows (the ratio rounded to 4 places). The scaffold fails: two columns are missing.
+**Verifier.** `columns`, `unique` on `city_name, month`, `matches` on the two totals, `matches` on all rows (the ratio rounded to 2 places). The scaffold fails: two columns are missing.
 
 **Hints.**
 1. Do not join the two facts to each other. Make two small results with the same columns, city and month, and join those.
@@ -2574,7 +2618,7 @@ SELECT city_name, month, bookings, coalesce(tickets, 0) AS tickets, coalesce(tic
 1. *The problem.* A listing has several amenities and an amenity belongs to many listings. One column in `dim_listing` cannot hold that.
 2. *The bridge.* A table with one row per pair: `listing_id, amenity_id`. It sits between the dimension and the amenity list.
 3. *It fans out, on purpose.* A booking of a listing with wifi and a pool shows under both. Each line is right. The lines do not add up to the total. Say so in the report.
-4. *For yes/no questions use `EXISTS`.* "Revenue of listings with wifi or a pool" must count each booking once.
+4. *For yes/no questions use `EXISTS`.* "Revenue of listings with a kitchen or a pool" must count each booking once.
 5. *Weights.* When the money must be shared, give each bridge row a **weight**, and let the weights of one listing sum to 1. Then `sum(amount * weight)` adds up to the total.
 6. *Which one?* "Money that involved X": no weight. "Money that belongs to X": weight.
 
@@ -2599,9 +2643,9 @@ SELECT city_name, month, bookings, coalesce(tickets, 0) AS tickets, coalesce(tic
 --      with one row per amenity and the columns
 --        amenity_name
 --        revenue_vnd    revenue of the listings that have the amenity
---   2. Create the table wifi_or_pool with one row and one column
---        revenue_vnd    revenue of the listings with wifi, a pool, or both,
---                       with every booking counted once
+--   2. Create the table kitchen_or_pool with one row and one column
+--        revenue_vnd    revenue of the listings with a kitchen, a pool, or
+--                       both, with every booking counted once
 --
 -- Check it: press v. The rows of the first table add up to more than the total
 -- revenue. That is expected: a listing with four amenities is in four rows.
@@ -2616,11 +2660,11 @@ JOIN app.amenities a         ON a.id = x.amenity_id
 WHERE f.state = 'checked_out'
 GROUP BY a.amenity_name;
 
-CREATE OR REPLACE TABLE wifi_or_pool AS
+CREATE OR REPLACE TABLE kitchen_or_pool AS
 SELECT sum(revenue_vnd) AS revenue_vnd
 FROM amenity_revenue
-WHERE amenity_name IN ('wifi', 'pool');
--- TODO: a listing with wifi AND a pool is counted twice in this second table
+WHERE amenity_name IN ('kitchen', 'pool');
+-- TODO: a listing with a kitchen AND a pool is counted twice in this second table
 ```
 
 ```sql solution
@@ -2634,7 +2678,7 @@ JOIN app.amenities a         ON a.id = x.amenity_id
 WHERE f.state = 'checked_out'
 GROUP BY a.amenity_name;
 
-CREATE OR REPLACE TABLE wifi_or_pool AS
+CREATE OR REPLACE TABLE kitchen_or_pool AS
 SELECT sum(f.amount_vnd) AS revenue_vnd
 FROM fct_bookings f
 JOIN dim_listing_history h ON h.listing_key = f.listing_key
@@ -2644,7 +2688,7 @@ WHERE f.state = 'checked_out'
     FROM app.listing_amenities x
     JOIN app.amenities a ON a.id = x.amenity_id
     WHERE x.listing_id = h.listing_id
-      AND a.amenity_name IN ('wifi', 'pool')
+      AND a.amenity_name IN ('kitchen', 'pool')
   );
 ```
 
@@ -2652,17 +2696,25 @@ WHERE f.state = 'checked_out'
 CREATE OR REPLACE TABLE amenity_revenue AS
 SELECT a.amenity_name, sum(f.amount_vnd) AS revenue_vnd FROM fct_bookings f JOIN dim_listing_history h USING (listing_key)
 JOIN app.listing_amenities x ON x.listing_id = h.listing_id JOIN app.amenities a ON a.id = x.amenity_id WHERE f.state = 'checked_out' GROUP BY ALL;
-CREATE OR REPLACE TABLE wifi_or_pool AS
+CREATE OR REPLACE TABLE kitchen_or_pool AS
 SELECT sum(f.amount_vnd) AS revenue_vnd FROM fct_bookings f JOIN dim_listing_history h USING (listing_key) WHERE f.state = 'checked_out'
-AND h.listing_id IN (SELECT listing_id FROM app.listing_amenities WHERE amenity_id = 1) AND h.listing_id IN (SELECT listing_id FROM app.listing_amenities WHERE amenity_id = 3);
+AND h.listing_id IN (SELECT listing_id FROM app.listing_amenities WHERE amenity_id = 2) AND h.listing_id IN (SELECT listing_id FROM app.listing_amenities WHERE amenity_id = 3);
 ```
 
-**Verifier.** `unique` on `amenity_name`, `matches` on `amenity_revenue`, `columns` on `wifi_or_pool`, `matches` on its value. The scaffold passes the first table and fails `wifi_or_pool`.
+```sql wrong filters on one of the two amenities
+CREATE OR REPLACE TABLE amenity_revenue AS
+SELECT a.amenity_name, sum(f.amount_vnd) AS revenue_vnd FROM fct_bookings f JOIN dim_listing_history h USING (listing_key)
+JOIN app.listing_amenities x ON x.listing_id = h.listing_id JOIN app.amenities a ON a.id = x.amenity_id WHERE f.state = 'checked_out' GROUP BY ALL;
+CREATE OR REPLACE TABLE kitchen_or_pool AS
+SELECT revenue_vnd FROM amenity_revenue WHERE amenity_name = 'kitchen';
+```
+
+**Verifier.** `unique` on `amenity_name`, `matches` on `amenity_revenue`, `columns` on `kitchen_or_pool`, `matches` on its value. The scaffold passes the first table and fails `kitchen_or_pool`.
 
 **Hints.**
 1. The first table is done. For the second, the question about a listing is yes or no: does it have at least one of the two?
 2. Leave the bridge out of the `FROM` clause, so no booking can repeat. Test it in `WHERE` with `EXISTS` or `IN`.
-3. `... WHERE f.state = 'checked_out' AND h.listing_id IN (SELECT x.listing_id FROM app.listing_amenities x JOIN app.amenities a ON a.id = x.amenity_id WHERE a.amenity_name IN ('wifi', 'pool'))`.
+3. `... WHERE f.state = 'checked_out' AND h.listing_id IN (SELECT x.listing_id FROM app.listing_amenities x JOIN app.amenities a ON a.id = x.amenity_id WHERE a.amenity_name IN ('kitchen', 'pool'))`.
 
 ### `bridge_hosts` (exercise) Share revenue between hosts
 
@@ -3005,6 +3057,7 @@ JOIN dim_listing_history h ON h.listing_id = b.listing_id AND r.created_at::DATE
 --     avg_rating          average of all ratings in the region
 --     review_rate         reviews divided by stays
 --     tickets             number of tickets
+--   You may round avg_rating and review_rate to 2 decimals.
 --
 -- Remember: aggregate first, then join. Divide last.
 --
@@ -3050,7 +3103,7 @@ FROM fct_bookings f JOIN dim_listing_history l USING (listing_key) LEFT JOIN fct
 WHERE f.state = 'checked_out' GROUP BY ALL;
 ```
 
-**Verifier.** `columns`, `unique` on `region`, `matches` on stays and revenue, `matches` on reviews with the average rounded to 2 places, `matches` on the review rate rounded to 4 places, `matches` on tickets. One rule per part, so the learner sees which CTE is wrong. The scaffold fails: the file has no SQL statements.
+**Verifier.** `columns`, `unique` on `region`, `matches` on stays and revenue, `matches` on reviews with the average rounded to 2 places, `matches` on the review rate rounded to 2 places, `matches` on tickets. One rule per part, so the learner sees which CTE is wrong. The scaffold fails: the file has no SQL statements.
 
 **Hints.**
 1. Three facts, so three CTEs. Each one joins `dim_listing_history` and groups by region. Then join three small results.
@@ -3157,6 +3210,8 @@ def _show(row) -> str:
             return "NULL"
         if isinstance(v, float):
             return f"{v:.4f}".rstrip("0").rstrip(".")
+        if isinstance(v, str) and v.isdigit():
+            return f"'{v}'"  # so that text '20200104' does not look like the number 20200104
         return v.isoformat(" ") if isinstance(v, datetime) else v.isoformat() if isinstance(v, date) else str(v)
     return "(" + ", ".join(one(v) for v in row) + ")"
 
@@ -3206,7 +3261,9 @@ def _check_matches(rule, con, ref):
     if not extra and not missing:
         return rule["name"], ""
     if rule.get("hide"):
-        return rule["name"], f"{len(missing)} of {sum(want.values())} row(s) are wrong or missing"
+        parts = [f"{len(missing)} of {sum(want.values())} row(s) are wrong or missing"] if missing else []
+        parts += [f"{len(extra) - len(missing)} row(s) too many"] if len(extra) > len(missing) else []
+        return rule["name"], "; ".join(parts)
     parts = [f"{len(extra)} unexpected row(s), for example {_show(extra[0])}"] if extra else []
     parts += [f"{len(missing)} expected row(s) missing, for example {_show(missing[0])}"] if missing else []
     return rule["name"], "; ".join(parts)
