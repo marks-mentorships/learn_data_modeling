@@ -71,6 +71,25 @@ FROM generate_series(DATE '2020-01-03', DATE '2020-01-06', INTERVAL 1 DAY) AS t 
 
 `isodow` runs from Monday 1 to Sunday 7. `dayofweek` runs from Sunday 0 to Saturday 6. Use `isodow(d) IN (6, 7)`.
 
+## One row
+
+`dim_date` has one row per day. Here is the row for 4 January 2020, the day booking 44 was made:
+
+```sql
+SELECT date_key, full_date, quarter, day_name, is_weekend
+FROM dim_date
+WHERE date_key = 20200104;
+```
+
+```
+┌──────────┬────────────┬─────────┬──────────┬────────────┐
+│ date_key │ full_date  │ quarter │ day_name │ is_weekend │
+│  int32   │    date    │  int64  │ varchar  │  boolean   │
+├──────────┼────────────┼─────────┼──────────┼────────────┤
+│ 20200104 │ 2020-01-04 │       1 │ Saturday │ true       │
+└──────────┴────────────┴─────────┴──────────┴────────────┘
+```
+
 ## One table, two roles
 
 A booking has two dates: the day it was made and the check-in day. You do not build two date tables. You join `dim_date` twice and give each copy an alias. This is a **role-playing dimension**: one table, two roles.

@@ -10,7 +10,7 @@ questions:
     c: '`dim_guest.guest_key`, made by your model'
     d: '`bookings.user_id`, copied over from the app'
   answer: c
-  explanation: A surrogate key is a number your model makes up. The other columns come from the source, so they are natural values.
+  explanation: A surrogate key is a number your model makes up. The other columns come from the app.
   related_item: surrogate_keys
 - id: stage3_02
   difficulty: medium

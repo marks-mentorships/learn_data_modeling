@@ -15,6 +15,6 @@ box(1095,230,810,120); ['55','5','Jia Koh'].forEach((s,i)=>text(s,col[i],308,48)
 text('...',1500,490,60);
 highlight(1105,625,790,110);
 rect(1095,620,810,120); ['-1','NULL','Unknown'].forEach((s,i)=>text(s,col[i],698,48));
-text('the unknown member',1500,810,46,'middle',BLUE);
+text('the unknown member',1500,810,46);
 text('no match gets -1, never NULL',1000,970,50);
 signature();

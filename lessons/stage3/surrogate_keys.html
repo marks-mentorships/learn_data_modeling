@@ -24,7 +24,8 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
 </ul>
 <h2>How to make one</h2>
 <p><code>row_number()</code> numbers the rows 1, 2, 3 in the order you choose. <code>UNION ALL</code> puts one more row under the result. Here is a small dimension of cities:</p>
-<pre><code class="language-sql">CREATE TEMP TABLE dim_city AS
+<pre><code class="language-sql">-- one row per city, plus the unknown city
+CREATE TEMP TABLE dim_city AS
 SELECT row_number() OVER (ORDER BY city_name) AS city_key,
        id AS city_id,
        city_name

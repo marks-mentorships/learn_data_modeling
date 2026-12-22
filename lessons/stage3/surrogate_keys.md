@@ -19,6 +19,7 @@ A **surrogate key** is a number your model makes up, such as `guest_key`. It has
 `row_number()` numbers the rows 1, 2, 3 in the order you choose. `UNION ALL` puts one more row under the result. Here is a small dimension of cities:
 
 ```sql
+-- one row per city, plus the unknown city
 CREATE TEMP TABLE dim_city AS
 SELECT row_number() OVER (ORDER BY city_name) AS city_key,
        id AS city_id,
