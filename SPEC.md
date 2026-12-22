@@ -44,11 +44,11 @@ Installed and imported in clean environments on 2026-12-22 (macOS arm64) with uv
 | `pyyaml` | `>=6.0` | Reads `curriculum.yaml` |
 | `pytest` | `>=8.0` (tested with 9.2.0) | Tests |
 | `markdown` | `>=3.0` | `build_lessons.py` |
-| `learn-engine` | the tag the hub uses | CLI, quiz, `BaseVerifier` |
+| `learn-engine` | git tag `v0.1.1` | CLI, quiz, `BaseVerifier` |
 
 `requires-python = ">=3.11"`. `duckdb` 2.0.1 needs 3.11, and so does `contextlib.chdir` in the verifier. Keep both DuckDB pins equal: the database file that `play.py` writes is opened by the shell.
 
-**Requires.** Python 3.11 or newer, `uv`, `git`, and a browser for the lesson pages. No Docker, no ports, no account, no network after the install. If the engine reads a `requires:` block, use `python: ">=3.11"`, `clis: [uv, git]`, no `docker`, no `ports`.
+**Requires.** Python 3.11 or newer, `uv`, `git`, and a browser for the lesson pages. No Docker, no ports, no account, no network after the install. The `requires:` block of `curriculum.yaml` says this, and `modeling-learn doctor` checks it.
 
 **DuckDB 2.0.1 behaviour that the content depends on** (each one was run):
 
@@ -150,7 +150,7 @@ Because `setup` runs the course's own solutions, skipping an exercise or getting
 - Item headings below are `### `id` (type) title`. In each exercise: **Goal**, scaffold, solution, wrong answers, **Verifier**, **Hints**.
 - Lessons: write `lessons/stageN/<id>.md` from the outline, draw the one diagram, and take every number in the worked example from the data by running the query.
 - Quizzes: `quiz/stageN.yaml`, one question per topic listed at the end of the stage, 8 to 12 questions in total. Where a stage lists 7 topics, ask two questions about one of them.
-- `verifier/model.py` imports `BaseVerifier`, `TestResult` and `VerifyResult` from `.base`. Change that line to the engine's module. It needs nothing else from the engine.
+- `verifier/model.py` imports `BaseVerifier`, `TestResult` and `VerifyResult` from `learn_engine`. It needs nothing else from the engine.
 
 ## Stage 0 — Setup
 
@@ -3069,7 +3069,7 @@ WHERE f.state = 'checked_out' GROUP BY ALL;
 
 ## Appendix: tested code
 
-Copy these files as they are. Only the import of `BaseVerifier` in `verifier/model.py` depends on the engine.
+Copy these files as they are. The first command in "Rules for builders" does it.
 
 ```python verifier/model.py
 """ModelVerifier: run the learner's SQL file in a fresh in-memory DuckDB, then check the tables it built.
@@ -3109,7 +3109,7 @@ from pathlib import Path
 import duckdb
 import yaml
 
-from .base import BaseVerifier, TestResult, VerifyResult
+from learn_engine import BaseVerifier, TestResult, VerifyResult
 
 ROOT = Path(os.environ.get("COURSE_ROOT", Path(__file__).parent.parent))
 

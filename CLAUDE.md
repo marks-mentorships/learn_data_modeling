@@ -4,6 +4,8 @@ An interactive terminal course for Kimball-style dimensional modeling (`modeling
 
 Learners know `SELECT`, `JOIN`, `GROUP BY`, CTEs and basic window functions. Do not teach those again. Do remind them in one line where a lesson uses `lead`, `FILTER`, `unnest` or `EXISTS`.
 
+The course runs on the shared engine, [learn_engine](https://github.com/marks-mentorships/learn_engine) v0.1.1. This repo holds the content, `verifier/`, `play.py` and a short `cli/main.py`. Words are defined in [GLOSSARY.md](GLOSSARY.md).
+
 `SPEC.md` is the design record: every item with its outline or scaffold, solution, wrong answers and hints. When you change an exercise, change `SPEC.md` too.
 
 ## Files for one item
@@ -23,7 +25,7 @@ Learners know `SELECT`, `JOIN`, `GROUP BY`, CTEs and basic window functions. Do 
 
 `python extract_spec.py [id ...]` writes the exercise, original, solution and wrong-answer files from `SPEC.md`, for all exercises or only the ids you name. It overwrites those files. It writes a hint file only when there is none, so edit existing hints by hand.
 
-After writing Markdown, build the HTML: `uv run python build_lessons.py lessons/stageN/<id>.md`. Never edit `.html` by hand.
+Hints are plain Markdown with no build step. The extracted hint files still need work: put the SQL of Hint 3 in a code block.
 
 ## Writing style
 
@@ -92,26 +94,69 @@ A new exercise needs a scaffold that fails, a solution that passes, and at least
 
 8 to 12 questions per stage, from the topics in `SPEC.md`. Each has `id`, `difficulty`, `type` (`multiple_choice` with `a` to `d`, or `true_false`), `prompt`, `options`, `answer`, `explanation` and `related_item` (an item id from the same stage).
 
+- Four options, unless the question is truly binary. Then use `true_false` with the options `a: "True"` and `b: "False"`.
 - The correct option must not be the longest one.
 - Spread the correct answers over a, b, c and d.
+- The engine shuffles the options. In an explanation write "option b", which the engine changes to the letter the learner saw. Never write "the first option", "(b)" or "all of the above".
+- Start question ids with the stage (`stage2_01`): an id may appear only once in the course.
 - Prefer a tiny table and "what does this return?" over definitions.
 
-## Drawings
+## Building lessons and drawings
 
-Load the `draw-like-me` skill and follow it. One file per drawing; the first line is `// size: 2000x900`, the second a comment that says what the reader should understand. Draw real rows from the data, with at most two violet swipes and one blue accent. Open every PNG after rendering and fix cut-off or overlapping text. The alt text says what the picture shows.
+Run everything from the repo root. Commit the source and the built file together: `.md` with `.html`, `.js` with `.png`.
+
+**One lesson page.** Write `lessons/stageN/<id>.md`, then build it. The page appears next to it as `<id>.html`, the file the course opens. Never edit `.html` by hand.
+
+```bash
+env -u VIRTUAL_ENV uv run python build_lessons.py lessons/stage0/what_is_modeling.md
+```
+
+**One drawing.** Write `drawings/src/stageN/<id>/NN_name.js` (`<id>` is the lesson, `NN` is `01`, `02`, ...), then render it. It needs Node 22.
+
+```bash
+~/.nvm/versions/node/v22.23.2/bin/node drawings/render.mjs drawings/src/stage0/what_is_modeling/01_app_to_star.js
+```
+
+Always name your files. Without a path, both commands rebuild every stage, including pages other people are working on.
+
+Each drawing starts with three comment lines. `size` and `out` are required:
+
+```js
+// size: 2000x1100
+// out: images/stage0/what_is_modeling/01_app_to_star.png
+// Reader gets: one sentence, what the reader should understand at a glance.
+```
+
+The rest is JavaScript with the helpers from `drawings/render.mjs`: `rect ell line curve arrow highlight text lines cyl frame person signature`, the colours `INK GREY BLUE VIOLET`, and `W` and `H`. In the lesson, link the picture as `../../images/stageN/<id>/NN_name.png`, with alt text that says what it shows.
+
+If `drawings/node_modules` is missing, run `npm install` and `npx playwright install chromium-headless-shell` in `drawings/`.
+
+**Style.** Load the `draw-like-me` skill first.
+
+- 2000 wide, 900 to 1200 tall. No title that repeats the heading of the page. Text 34 or bigger, because the page shows the picture at about 812 pixels.
+- Ink on white, drawn by hand with rough.js, every word in the handwriting font. Lowercase labels; names from the code keep their case.
+- At most one violet `highlight()`, on the point of the picture. Call it before the text it sits behind.
+- At most one `BLUE` accent, for the arrow or circle that matters.
+- Real rows from `data/`, checked with a query. No icons and no logos. People only through `person()`.
+- Draw join lines before the boxes, and give each box `{fill:'#fff',fillStyle:'solid'}`, so lines never cross text. A line must not pass behind a box it does not belong to.
+- End with `signature()`.
+- Open every PNG after rendering. Fix cut-off text, overlaps and wrong values, then render again.
 
 ## Tests
 
 ```bash
 uv run pytest                                    # everything
 uv run pytest tests/test_solutions.py -k scd2    # some exercises
+uv run modeling-learn lint                       # curriculum, files and quizzes agree
 ```
 
-`tests/test_solutions.py` checks each exercise: the scaffold fails, the solution passes, every file in `tests/wrong/` fails.
+`tests/test_solutions.py` checks each exercise: the scaffold fails, the solution passes, every file in `tests/wrong/` fails. `tests/test_engine_smoke.py` walks the whole course through the real command, in a temporary copy.
 
 ## Rules for agents working in parallel
 
 - Touch only your own stage: `lessons/stageN/`, `hints/stageN/`, `quiz/stageN.yaml`, `drawings/src/stageN/`, `images/stageN/`.
 - `exercises/`, `originals/`, `solutions/` and `tests/wrong/` come from `SPEC.md`. If one is wrong, say so in your report; the lead changes `SPEC.md` and extracts again.
-- Do not edit `data/`, `verifier/`, `play.py`, the tests or another stage. Do not rename or reorder items.
+- Checks run in memory, so they can run at the same time. `progress.txt` is shared: set `STATE_DIR` to your own scratch folder before you run `modeling-learn`. Do not run `modeling-learn reset`: it restores every exercise and deletes `playground/`.
+- Do not run `play.py` for the same exercise in two places at once: both write `playground/<id>.duckdb`.
+- Do not edit `data/`, `verifier/`, `cli/`, `curriculum.yaml`, `play.py`, the tests or another stage. Do not rename or reorder items.
 - Link only to public repos under `https://github.com/marks-mentorships/`. Never link to `learn_dbt`, `learn_airflow` or `learn_spark`.

@@ -1,0 +1,12 @@
+-- one row per listing
+CREATE OR REPLACE TABLE dim_listing AS
+SELECT l.id AS listing_id,
+       l.title,
+       l.room_type,
+       l.nightly_price_vnd,
+       c.city_name,
+       c.region,
+       co.country_name
+FROM app.listings l
+LEFT JOIN app.cities c     ON c.id = l.city_id
+LEFT JOIN app.countries co ON co.country_code = c.country_code;

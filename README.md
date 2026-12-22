@@ -123,3 +123,6 @@ New to the big picture? The comic in [learn-data](https://github.com/marks-mento
 ## For contributors
 
 `CLAUDE.md` is the authoring guide. `SPEC.md` is the design record: every item, the dataset and the checks.
+
+## License
+[MIT](LICENSE)

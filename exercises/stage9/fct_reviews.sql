@@ -1,0 +1,25 @@
+-- Exercise: final build, the reviews fact
+--
+-- Goal: the company wants to know what makes guests happy. Build the fact
+-- table for reviews.
+--
+-- fct_bookings, dim_guest, dim_listing_history and dim_date exist already.
+--
+-- The four steps:
+--   Process      a guest writes a review
+--   Grain        one row per review
+--   Dimensions   who wrote it, which listing, and when
+--   Measure      the rating
+--
+-- Task:
+--   Create the table fct_reviews with the columns
+--     review_id            app.reviews.id
+--     booking_id
+--     guest_key            the guest of the booking
+--     listing_key          the version of the listing that was booked
+--     reviewed_date_key    the day the review was written, such as 20200104
+--     rating
+--
+-- Check it: press v. Expect 181 rows.
+
+-- TODO: write the whole statement

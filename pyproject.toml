@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "modeling-learn"
+version = "0.1.0"
+description = "Learn dimensional modeling: an interactive terminal course on DuckDB."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "learn-engine @ git+https://github.com/marks-mentorships/learn_engine@v0.1.1",
+    # Keep both DuckDB pins equal: the shell opens the file that play.py writes.
+    "duckdb==2.0.1",
+    "duckdb-cli==2.0.1",
+    "pyyaml>=6.0",
+]
+
+[dependency-groups]
+dev = ["markdown>=3.0", "pytest>=8.0"]
+
+[project.scripts]
+modeling-learn = "cli.main:app"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cli*", "verifier*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

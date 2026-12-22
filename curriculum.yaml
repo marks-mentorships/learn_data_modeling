@@ -4,6 +4,12 @@
 # in-memory DuckDB and applies `model_checks` (rule types: see CLAUDE.md).
 # `setup` lists earlier exercises whose solutions are run first.
 
+# What the learner's computer needs. `modeling-learn doctor` checks it.
+requires:
+  python: "3.11"
+  uv: true
+  commands: [git]
+
 stages:
   - id: stage_0_setup
     title: "Stage 0 — Setup"

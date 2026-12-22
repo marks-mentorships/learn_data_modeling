@@ -1,0 +1,21 @@
+-- Exercise: final build, the report
+--
+-- Goal: one table for the founder. Per region: money, happiness and support.
+--
+-- fct_bookings, fct_reviews, fct_tickets and dim_listing_history exist already.
+--
+-- Task:
+--   Create the table region_report with one row per region and the columns
+--     region
+--     stays               bookings with state 'checked_out'
+--     revenue_vnd         their total amount
+--     reviews             number of reviews
+--     avg_rating          average of all ratings in the region
+--     review_rate         reviews divided by stays
+--     tickets             number of tickets
+--
+-- Remember: aggregate first, then join. Divide last.
+--
+-- Check it: press v. Expect 4 rows.
+
+-- TODO: write the whole statement
