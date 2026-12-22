@@ -202,11 +202,12 @@ last_sg = [b for b in stayed if b[2] in (17, 22)][-1]
 tickets.append((datetime(2020, 6, 9, 14, 5), last_sg[1], last_sg[2], "refund"))
 tickets = [(i + 1, u, l, t, topic) for i, (t, u, l, topic) in enumerate(sorted(tickets))]
 
-# the export taken one day later: 3 listings changed, 1 is new, 21 did not change
+# the export taken one day later: 3 listings changed, 1 is new, 1 (id 24) is gone, 20 did not change
 next_day = [list(r) for r in listings]
 next_day[2][4] += 100000
 next_day[8][3] = "entire home" if next_day[8][3] != "entire home" else "private room"
 next_day[14][3], next_day[14][4] = "private room" if next_day[14][3] == "entire home" else "entire home", next_day[14][4] - 50000
+del next_day[23]  # so that rebuilding a dimension from the export loses a row
 next_day.append([25, "Lotus Pond House", 3, "entire home", 900000, date(2020, 7, 1)])
 
 L = ["id", "title", "city_id", "room_type", "nightly_price_vnd", "created_on"]

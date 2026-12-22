@@ -21,7 +21,7 @@ Learners know `SELECT`, `JOIN`, `GROUP BY`, CTEs and basic window functions. Do 
 | Drawings | `drawings/src/stageN/<id>/NN_name.js`, rendered to `images/stageN/<id>/NN_name.png` |
 | Source data | `data/*.csv`, loaded by `data/load.sql`, written by `data/generate.py` |
 
-`python extract_spec.py` writes the exercise, original, solution, hint and wrong-answer files from `SPEC.md`. It overwrites them.
+`python extract_spec.py [id ...]` writes the exercise, original, solution and wrong-answer files from `SPEC.md`, for all exercises or only the ids you name. It overwrites those files. It writes a hint file only when there is none, so edit existing hints by hand.
 
 After writing Markdown, build the HTML: `uv run python build_lessons.py lessons/stageN/<id>.md`. Never edit `.html` by hand.
 

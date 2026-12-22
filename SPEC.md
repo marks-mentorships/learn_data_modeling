@@ -76,7 +76,7 @@ Money is in Vietnamese dong, whole numbers. No solution uses `current_date`, `no
 | `hosts` | 10 | a host | `id`, `host_name`, `joined_on` |
 | `users` | 80 | an account | `id`, `full_name`, `email`, `country_code`, `signed_up_at` |
 | `listings` | 24 | a listing, as it is today | `id`, `title`, `city_id`, `room_type`, `nightly_price_vnd`, `created_on` |
-| `listings_20200701` | 25 | a listing, one day later | same as `listings` |
+| `listings_20200701` | 24 | a listing, one day later | same as `listings` |
 | `listing_changes` | 40 | a version of a listing | `id`, `listing_id`, `changed_on`, `room_type`, `nightly_price_vnd` |
 | `listing_hosts` | 30 | a listing and one of its hosts | `listing_id`, `host_id`, `share_pct` |
 | `amenities` | 6 | an amenity | `id`, `amenity_name` |
@@ -107,7 +107,7 @@ Bookings by state: 310 `checked_out`, 50 `cancelled`, 27 `confirmed`, 7 `pending
 | Stays that are open, confirmed or cancelled | NULL milestones |
 | Host shares that sum to 100 per listing, not always equal | Missing or equal weights |
 | Listing 18 has no amenities | Inner join to a bridge |
-| Export of 2020-07-01: listings 3, 9 and 15 changed, 25 is new, 21 did not change | Type 1 and type 2 loads |
+| Export of 2020-07-01: listings 3, 9 and 15 changed, 25 is new, 24 is gone, 20 did not change | Type 1 and type 2 loads, and rebuilding from the export |
 
 ## How an exercise is checked
 
@@ -135,7 +135,17 @@ Because `setup` runs the course's own solutions, skipping an exercise or getting
 
 ## Rules for builders
 
-- First copy the four files from the appendix into the repo. Then run `python extract_spec.py` from the repo root. It writes `exercises/`, `originals/`, `solutions/`, `hints/` and `tests/wrong/` from this file. Do not retype them. Format the SQL in Hint 3 as a code block when you edit the hint files.
+- Start with these two commands, from the repo root, in an environment that has `pyyaml`. The first writes the four appendix files. The second writes `exercises/`, `originals/`, `solutions/`, `hints/` and `tests/wrong/`. Do not retype any of them.
+
+  ```bash
+  python -c "import re,pathlib as p;[(p.Path(f).parent.mkdir(exist_ok=True),p.Path(f).write_text(c)) for f,c in re.findall(r'^\x60{3}python (\S+)\n(.*?)^\x60{3}\$',p.Path('SPEC.md').read_text(),re.S|re.M)]"
+  python extract_spec.py
+  ```
+
+- After a correction in this file, run `python extract_spec.py <id>` for that exercise only. The script never overwrites a hint file that exists, so correct that one by hand.
+- Format the SQL in Hint 3 as a code block when you edit the hint files.
+- `pyproject.toml` needs: both DuckDB pins; `modeling-learn` under `[project.scripts]` (the target depends on the engine); `verifier*` in the packages to find; and `pythonpath = ["."]` with `testpaths = ["tests"]` under `[tool.pytest.ini_options]`.
+- `play.py`, `extract_spec.py`, `data/`, `solutions/` and `curriculum.yaml` are read from the course folder, so the course must be installed with `uv pip install -e .`, not built into a wheel.
 - The scaffold is the exercise page. Its comments are the task as the learner reads it. There is no separate exercise HTML page.
 - Item headings below are `### `id` (type) title`. In each exercise: **Goal**, scaffold, solution, wrong answers, **Verifier**, **Hints**.
 - Lessons: write `lessons/stageN/<id>.md` from the outline, draw the one diagram, and take every number in the worked example from the data by running the query.
@@ -168,7 +178,8 @@ Because `setup` runs the course's own solutions, skipping an exercise or getting
 2. *The tables.* The table list from the Dataset section of this file, with what one row means. All live in the schema `app`; your own tables have no prefix.
 3. *Open them.* `python play.py first_table` builds `playground/first_table.duckdb` and starts the DuckDB shell. Show `.tables`, `SELECT * FROM app.bookings LIMIT 5;`, `DESCRIBE app.bookings;`, `.read exercises/stage0/first_table.sql`, `.quit`.
 4. *How a check runs.* `v` builds a new empty database in memory, loads the app tables, runs the course's own version of tables from earlier exercises, runs your file, then checks your tables. So a mistake in Stage 2 cannot break Stage 5, and nothing you do in the shell can break a check.
-5. *Three habits.* Start each table with `CREATE OR REPLACE TABLE name AS`. End each statement with `;`. Use the exact table and column names from the task.
+5. *Two DuckDB shortcuts.* `FROM t;` is short for `SELECT * FROM t;`. `GROUP BY ALL` groups by every selected column that is not an aggregate. The course uses both when you look around; other databases may not have them.
+6. *Three habits.* Start each table with `CREATE OR REPLACE TABLE name AS`. End each statement with `;`. Use the exact table and column names from the task.
 
 **Diagram.** Two boxes. "play.py: a file you can look around in" with a person typing SQL, and "press v: a new database every time" with four steps: app tables, earlier tables, your file, checks. Your `.sql` file points into both.
 
@@ -999,7 +1010,7 @@ SELECT row_number() OVER (ORDER BY u.email) AS guest_key, u.id AS guest_id, u.fu
 FROM app.users u LEFT JOIN app.countries c USING (country_code);
 ```
 
-**Verifier.** `columns`, `unique` on `guest_key`, a `no_rows` rule that the row `-1` exists with `Unknown` in both text columns, `matches` on the descriptive columns, `matches` on `guest_key, guest_id` (the order is fixed by the task). The scaffold fails: no `-1` row, and the key is only a copy of the app's id.
+**Verifier.** `columns`, `unique` on `guest_key`, `matches` on the row `-1` (`Unknown` in both text columns), `matches` on the descriptive columns, `matches` on `guest_key, guest_id` (the order is fixed by the task). The scaffold fails: no `-1` row, and the key is only a copy of the app's id.
 
 **Hints.**
 1. A window function can number the rows: which one gives 1, 2, 3 with no gaps? And how do you put one extra row under a query result?
@@ -1414,7 +1425,8 @@ FROM dim_listing l LEFT JOIN fct_bookings f USING (listing_id) LEFT JOIN app.tic
 2. *Ratios are not additive.* Store the top and the bottom, divide at the end: `sum(amount_vnd) / sum(nights)`. The average of averages gives a 1-night stay the same weight as a 6-night stay.
 3. *Distinct counts are not additive.* A guest who books in January and in March counts once in each month and once, not twice, in the quarter. Count again from the fact.
 4. *Division in DuckDB.* `7 / 2` is `3.5`; `7 // 2` is `3`. `10 / 0` gives `inf`, not an error, so write `/ nullif(x, 0)`.
-5. *A checklist before you publish a number.* Say the grain. Check row counts around each join. Compare with the fact's own total.
+5. *Aggregate some rows only.* `count(*) FILTER (WHERE state = 'cancelled')` counts only the rows that pass the test, and leaves the other columns of the query alone. The next exercise and Stage 7 use it.
+6. *A checklist before you publish a number.* Say the grain. Check row counts around each join. Compare with the fact's own total.
 
 **Diagram.** Two stays: 1 night at 2,000,000 and 4 nights at 1,000,000 per night. Average of the rates 1,500,000 beside the true rate 1,200,000.
 
@@ -1528,8 +1540,9 @@ FROM fct_bookings f JOIN dim_listing l USING (listing_id) WHERE f.state = 'check
 --   1. UPDATE dim_listing: set room_type and nightly_price_vnd to the values
 --      in the view incoming, for every listing that is in both.
 --   2. INSERT the listings that are in incoming but not in dim_listing.
---   Do not rebuild the table. The check runs your file twice: the second run
---   must change nothing.
+--   Listing 24 is no longer in the export. Keep its row: old bookings and
+--   reports may need it. So do not rebuild the table from the export.
+--   The check runs your file twice. The second run must change nothing.
 --
 -- Check it: press v. Expect 25 rows.
 
@@ -1566,6 +1579,12 @@ FROM incoming
 WHERE listing_id NOT IN (SELECT listing_id FROM dim_listing);
 ```
 
+```sql wrong rebuilds the table from the export, which loses listing 24
+CREATE OR REPLACE TABLE dim_listing AS
+SELECT l.id AS listing_id, l.title, l.room_type, l.nightly_price_vnd, c.city_name, c.region, co.country_name
+FROM app.listings_20200701 l JOIN app.cities c ON c.id = l.city_id JOIN app.countries co USING (country_code);
+```
+
 ```sql wrong inserts every listing again
 CREATE OR REPLACE VIEW incoming AS
 SELECT l.id AS listing_id, l.title, l.room_type, l.nightly_price_vnd, c.city_name, c.region, co.country_name
@@ -1578,7 +1597,7 @@ CREATE OR REPLACE VIEW incoming AS SELECT * FROM app.listings_20200701;
 UPDATE dim_listing SET room_type = i.room_type, nightly_price_vnd = i.nightly_price_vnd FROM incoming i WHERE i.id = dim_listing.listing_id;
 ```
 
-**Verifier.** Setup builds `dim_listing` from Stage 2. Rules: `unique` on `listing_id`, `matches` on all rows, `rerun`, then the same two rules again. The scaffold runs (it creates the view) and fails `matches`: 3 listings are out of date and listing 25 is missing.
+**Verifier.** Setup builds `dim_listing` from Stage 2. Rules: `unique` on `listing_id`, `matches` on all rows, `rerun`, then the same two rules again. Listing 24 is missing from the export on purpose, so a rebuild from the export fails. The scaffold runs (it creates the view) and fails `matches`: 3 listings are out of date and listing 25 is missing.
 
 **Hints.**
 1. Two statements, one for each kind of row: listings you already have, and listings you have not seen before.
@@ -1866,7 +1885,7 @@ SELECT b.id AS booking_id, coalesce(g.guest_key, -1) AS guest_key, h.listing_key
 FROM app.bookings b LEFT JOIN dim_guest g ON g.guest_id = b.user_id JOIN dim_listing_history h ON h.listing_id = b.listing_id AND h.is_current;
 ```
 
-**Verifier.** `columns`, `unique` on `booking_id`, `relationship` for `guest_key`, `listing_key` and both date keys, `matches` on the row count and total, a `no_rows` rule that `nights * nightly_price_vnd = amount_vnd` through `listing_key`, `matches` on booking, `listing_id`, `valid_from` and `guest_id` read through the dimensions. The scaffold fails `unique`: a booking of a listing with three versions appears three times. 16 bookings fall exactly on a change day, so `BETWEEN` is caught.
+**Verifier.** `columns`, `unique` on `booking_id`, `relationship` for `guest_key`, `listing_key` and both date keys, `matches` on the row count and total, a `no_rows` rule that `nights * nightly_price_vnd = amount_vnd` through `listing_key`, `matches` on booking, `listing_id`, `valid_from` and `guest_id` read through the dimensions, `matches` on the other columns. The scaffold fails `unique`: a booking of a listing with three versions appears three times. 16 bookings fall exactly on a change day, so `BETWEEN` is caught.
 
 **Hints.**
 1. Matching on `listing_id` finds all versions. You need one more fact to pick one: the day of the booking.
@@ -1943,7 +1962,7 @@ WHERE f.state = 'checked_out' GROUP BY ALL;
 4. *Compare safely.* `a IS DISTINCT FROM b` treats NULL as a value. `a <> b` gives NULL when either side is NULL.
 5. *New keys.* `(SELECT max(listing_key) FROM ...) + row_number() OVER (...)`. Never renumber old rows, because facts point at them.
 6. *Safe to run twice.* After the first run, nothing differs and every listing has a current row, so both steps do nothing. This is called **idempotent**.
-7. *Why not one simple MERGE.* A changed listing needs an update and an insert, and `MERGE` runs one action per row of the source. Two steps are easier to read and to check.
+7. *Why not one simple MERGE.* A changed listing needs an update and an insert, and in a `MERGE` each matched pair of rows gets only the first `WHEN` clause that applies. Two steps are easier to read and to check.
 8. *Check your history.* No overlaps, no gaps, one current row per listing.
 
 **Diagram.** Listing 3 before the load, after step 1 (closed at 2020-07-01) and after step 2 (a new open row). A side note: "run it again: nothing changes".
@@ -1970,7 +1989,8 @@ WHERE f.state = 'checked_out' GROUP BY ALL;
 --        valid_from    DATE '2020-07-01'
 --        valid_to      DATE '9999-12-31'
 --        is_current    true
---   Do not touch other rows. The check runs your file twice.
+--   Do not touch other rows. Listing 24 is no longer in the export: leave its
+--   row as it is. The check runs your file twice.
 --
 -- Check it: press v. Expect 44 rows: 3 changed listings and 1 new one.
 
@@ -2129,7 +2149,7 @@ WITH ordered AS (SELECT *, lead(changed_on) OVER (PARTITION BY listing_id ORDER 
 SELECT DISTINCT listing_id, 'gap' AS problem FROM ordered WHERE next_from IS NOT NULL;
 ```
 
-**Verifier.** `columns`, `unique` on `listing_id, problem`, one `matches` rule per problem type (with `hide`). The expected rows are 3 overlap, 5 overlap, 4 gap, 5 two current. The scaffold passes the overlap rule and fails the other two.
+**Verifier.** `columns`, `unique` on `listing_id, problem`, one `matches` rule per problem type (with `hide`), and a `no_rows` rule that no other problem name is used. The expected rows are 3 overlap, 5 overlap, 4 gap, 5 two current. The scaffold passes the overlap rule and fails the other two.
 
 **Hints.**
 1. The scaffold already gives you each version's end and the start of the next one. A gap is the same comparison the other way round.
@@ -3289,12 +3309,13 @@ if __name__ == "__main__":
 
 ```python extract_spec.py
 #!/usr/bin/env python3
-"""Write the exercise files that SPEC.md defines. Run it from the repo root: python extract_spec.py
+"""Write the exercise files that SPEC.md defines. Run it from the repo root: python extract_spec.py [id ...]
 
 For every exercise: exercises/, originals/ and solutions/ (.sql), hints/ (.md) and
-tests/wrong/<id>_<n>.sql, one file per typical wrong answer.
+tests/wrong/<id>_<n>.sql, one file per typical wrong answer. Existing hint files are kept.
 """
 import re
+import sys
 from pathlib import Path
 
 import yaml
@@ -3315,7 +3336,7 @@ def write(path, text):
 
 for stage in yaml.safe_load(Path("curriculum.yaml").read_text())["stages"]:
     for item in stage["items"]:
-        if item["type"] != "exercise":
+        if item["type"] != "exercise" or (sys.argv[1:] and item["id"] not in sys.argv[1:]):
             continue
         text = sections[item["id"]]
         scaffold, solution = blocks(text, "scaffold")[0], blocks(text, "solution")[0]
@@ -3324,6 +3345,8 @@ for stage in yaml.safe_load(Path("curriculum.yaml").read_text())["stages"]:
         write(item["original"].replace("originals/", "solutions/", 1), solution)
         for n, wrong in enumerate(blocks(text, "wrong")):
             write(f"tests/wrong/{item['id']}_{n}.sql", wrong)
+        if Path(item["hints"]).exists():
+            continue
         hints = re.findall(r"^\d\. (.*)$", text.split("**Hints.**")[1], re.M)
         write(item["hints"], "\n".join(f"## Hint {i}\n\n{h}\n" for i, h in enumerate(hints, 1)))
 ```

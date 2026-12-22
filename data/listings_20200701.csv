@@ -22,5 +22,4 @@ id,title,city_id,room_type,nightly_price_vnd,created_on
 21,Canal House,4,private room,1200000,2019-10-14
 22,Merlion Loft,6,entire home,450000,2019-10-31
 23,Hidden Alley,1,entire home,1250000,2019-10-23
-24,Blue Door,2,shared room,1500000,2019-10-23
 25,Lotus Pond House,3,entire home,900000,2020-07-01
