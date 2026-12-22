@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Fan-out: when a join repeats your numbers</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Fan-out: when a join repeats your numbers</h1>
+<p>A join can return more rows than the table you started with. Each extra row carries a copy of your numbers. <code>sum</code> adds every copy.</p>
+<h2>What happens</h2>
+<p>Booking 2 costs 3,000,000 VND.</p>
+<pre><code class="language-sql">SELECT id, nights, amount_vnd
+FROM app.bookings
+WHERE id = 2;
+</code></pre>
+<pre><code>┌───────┬────────┬────────────┐
+│  id   │ nights │ amount_vnd │
+│ int32 │ int32  │   int64    │
+├───────┼────────┼────────────┤
+│     2 │      2 │    3000000 │
+└───────┴────────┴────────────┘
+</code></pre>
+<p>The guest paid it in two parts. <code>app.payments</code> has one row per payment.</p>
+<pre><code class="language-sql">SELECT booking_id, kind, amount_vnd
+FROM app.payments
+WHERE booking_id = 2;
+</code></pre>
+<pre><code>┌────────────┬─────────┬────────────┐
+│ booking_id │  kind   │ amount_vnd │
+│   int32    │ varchar │   int64    │
+├────────────┼─────────┼────────────┤
+│          2 │ deposit │     900000 │
+│          2 │ balance │    2100000 │
+└────────────┴─────────┴────────────┘
+</code></pre>
+<p>Join the booking to its payments:</p>
+<pre><code class="language-sql">SELECT b.id, b.amount_vnd, p.kind, p.amount_vnd AS paid_vnd
+FROM app.bookings b
+JOIN app.payments p ON p.booking_id = b.id
+WHERE b.id = 2;
+</code></pre>
+<pre><code>┌───────┬────────────┬─────────┬──────────┐
+│  id   │ amount_vnd │  kind   │ paid_vnd │
+│ int32 │   int64    │ varchar │  int64   │
+├───────┼────────────┼─────────┼──────────┤
+│     2 │    3000000 │ deposit │   900000 │
+│     2 │    3000000 │ balance │  2100000 │
+└───────┴────────────┴─────────┴──────────┘
+</code></pre>
+<p>The booking now fills two rows. <code>amount_vnd</code> is on both. <code>sum(b.amount_vnd)</code> gives 6,000,000. The real number is 3,000,000. This is <strong>fan-out</strong>.</p>
+<p><img alt="Booking 2 has amount 3,000,000 and two payments, 900,000 and 2,100,000. The join writes 3,000,000 twice. The total of 6,000,000 is crossed out." src="../../images/stage4/fan_out/01_booking_twice.png" /></p>
+<h2>The rule</h2>
+<p>Look at the join column in the table you join <strong>to</strong>.</p>
+<ul>
+<li>It is unique there (<strong>many-to-one</strong>): each fact row finds at most one row. The join is safe.</li>
+<li>It repeats there (<strong>one-to-many</strong>): fact rows repeat.</li>
+</ul>
+<p><code>booking_id</code> repeats in <code>app.payments</code>. So this join repeats bookings.</p>
+<h2>How to detect it</h2>
+<p>Count the rows before and after the join. Compare the total with the total of the fact alone. First the bookings alone, then the joined result:</p>
+<pre><code class="language-sql">SELECT count(*) AS n_rows, sum(amount_vnd) AS booked_vnd
+FROM app.bookings;
+</code></pre>
+<pre><code>┌────────┬────────────┐
+│ n_rows │ booked_vnd │
+│ int64  │   int128   │
+├────────┼────────────┤
+│    400 │ 1306100000 │
+└────────┴────────────┘
+</code></pre>
+<pre><code class="language-sql">SELECT count(*) AS n_rows, sum(b.amount_vnd) AS booked_vnd
+FROM app.bookings b
+JOIN app.payments p ON p.booking_id = b.id;
+</code></pre>
+<pre><code>┌────────┬────────────┐
+│ n_rows │ booked_vnd │
+│ int64  │   int128   │
+├────────┼────────────┤
+│    563 │ 1816000000 │
+└────────┴────────────┘
+</code></pre>
+<p>400 rows became 563. The total grew by 509,900,000.</p>
+<h2>It also hides</h2>
+<p>An inner join drops rows with no match. Bookings with no payment vanish:</p>
+<pre><code class="language-sql">SELECT count(*) AS unpaid, sum(amount_vnd) AS unpaid_vnd
+FROM app.bookings b
+WHERE NOT EXISTS (SELECT 1
+FROM app.payments p
+WHERE p.booking_id = b.id);
+</code></pre>
+<pre><code>┌────────┬────────────┐
+│ unpaid │ unpaid_vnd │
+│ int64  │   int128   │
+├────────┼────────────┤
+│     33 │  131850000 │
+└────────┴────────────┘
+</code></pre>
+<p>So the joined total is wrong in two directions. Repeats add money. Lost bookings remove money. The two can partly cancel, and then a wrong total looks close to the right one. Check row counts, not only the total.</p>
+<h2><code>SUM(DISTINCT ...)</code> is not a fix</h2>
+<p><code>sum(DISTINCT amount_vnd)</code> adds each different <strong>value</strong> once. It does not add each booking once.</p>
+<pre><code class="language-sql">SELECT sum(amount_vnd) AS all_rows, sum(DISTINCT amount_vnd) AS distinct_amounts
+FROM app.bookings;
+</code></pre>
+<pre><code>┌────────────┬──────────────────┐
+│  all_rows  │ distinct_amounts │
+│   int128   │      int128      │
+├────────────┼──────────────────┤
+│ 1306100000 │        350750000 │
+└────────────┴──────────────────┘
+</code></pre>
+<p>Most of the money is gone. These are four different bookings with the same amount. <code>SUM(DISTINCT ...)</code> counts 3,000,000 once for all of them.</p>
+<pre><code class="language-sql">SELECT id, amount_vnd
+FROM app.bookings
+WHERE id IN (2, 5, 42, 43)
+ORDER BY id;
+</code></pre>
+<pre><code>┌───────┬────────────┐
+│  id   │ amount_vnd │
+│ int32 │   int64    │
+├───────┼────────────┤
+│     2 │    3000000 │
+│     5 │    3000000 │
+│    42 │    3000000 │
+│    43 │    3000000 │
+└───────┴────────────┘
+</code></pre>
+<h2>The fix: aggregate first, then join</h2>
+<p>Bring the second table to the grain of the first. Here that means one row per booking. Then join.</p>
+<pre><code class="language-sql">WITH paid AS (SELECT booking_id, sum(amount_vnd) AS paid_vnd
+FROM app.payments
+GROUP BY booking_id)
+SELECT b.id, b.amount_vnd, paid.paid_vnd
+FROM app.bookings b LEFT JOIN paid ON paid.booking_id = b.id
+WHERE b.id = 2;
+</code></pre>
+<pre><code>┌───────┬────────────┬──────────┐
+│  id   │ amount_vnd │ paid_vnd │
+│ int32 │   int64    │  int128  │
+├───────┼────────────┼──────────┤
+│     2 │    3000000 │  3000000 │
+└───────┴────────────┴──────────┘
+</code></pre>
+<p>One booking, one row. A <code>LEFT JOIN</code> also keeps the bookings with no payment.</p>
+<h2>Two facts through one dimension</h2>
+<p>The same trap appears with two fact tables. Listing 21 has 3 bookings and 3 support tickets. Join both on the listing:</p>
+<pre><code class="language-sql">SELECT b.id AS booking_id, b.amount_vnd, t.id AS ticket_id
+FROM app.bookings b
+JOIN app.tickets t ON t.listing_id = b.listing_id
+WHERE b.listing_id = 21
+ORDER BY booking_id, ticket_id;
+</code></pre>
+<pre><code>┌────────────┬────────────┬───────────┐
+│ booking_id │ amount_vnd │ ticket_id │
+│   int32    │   int64    │   int32   │
+├────────────┼────────────┼───────────┤
+│         46 │    6600000 │        32 │
+│         46 │    6600000 │        64 │
+│         46 │    6600000 │        66 │
+│        196 │    2200000 │        32 │
+│        196 │    2200000 │        64 │
+│        196 │    2200000 │        66 │
+│        374 │    6600000 │        32 │
+│        374 │    6600000 │        64 │
+│        374 │    6600000 │        66 │
+└────────────┴────────────┴───────────┘
+</code></pre>
+<p>3 bookings x 3 tickets = 9 rows. Each amount is there three times. Each ticket is there three times. This is also called a <strong>chasm trap</strong>. A busy listing is worse: 31 bookings and 4 tickets make 124 rows.</p>
+<p>The fix is the same. Summarize each fact to one row per listing. Then join the two summaries.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Trusting a query because it runs.</strong> Fan-out gives no error.</li>
+<li><strong>Fixing it with <code>DISTINCT</code>.</strong> It can hide the repeats in a count, but it breaks a sum.</li>
+<li><strong>Using an inner join after aggregating.</strong> Rows with no match still disappear. Use <code>LEFT JOIN</code>.</li>
+<li><strong>Joining two facts to each other.</strong> Aggregate each one first.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>

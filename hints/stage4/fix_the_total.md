@@ -8,4 +8,21 @@ Sum the payments per booking in a CTE first. Then `LEFT JOIN` the CTE, so that b
 
 ## Hint 3
 
-`WITH paid AS (SELECT booking_id, sum(amount_vnd) AS received_vnd FROM app.payments GROUP BY booking_id)`, then `LEFT JOIN paid ON paid.booking_id = f.booking_id` and `sum(paid.received_vnd)`.
+Build the payments CTE:
+
+```sql
+WITH paid AS (
+  SELECT booking_id, sum(amount_vnd) AS received_vnd
+  FROM app.payments
+  GROUP BY booking_id
+)
+```
+
+Then change the main query in these places:
+
+```sql
+sum(paid.received_vnd) AS received_vnd
+...
+FROM fct_bookings f
+LEFT JOIN paid ON paid.booking_id = f.booking_id
+```

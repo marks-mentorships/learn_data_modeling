@@ -1,11 +1,16 @@
 ## Hint 1
 
-Total money divided by total nights is one division, done once per group.
+A price per night is total money divided by total nights. That is one division, done once per group.
 
 ## Hint 2
 
-`sum(f.amount_vnd) / sum(f.nights)`. For guests use `count(DISTINCT ...)`, and leave `-1` out of that count only, not out of the whole query.
+Sum the top and the bottom before you divide. For guests, count different keys. Leave `-1` out of that count only, not out of the whole query, or its money is lost.
 
 ## Hint 3
 
-`count(DISTINCT f.guest_key) FILTER (WHERE f.guest_key <> -1) AS guests` leaves the unknown guest out of the count and keeps their money in the rate.
+Replace the two numbers in the query:
+
+```sql
+sum(f.amount_vnd) / sum(f.nights) AS vnd_per_night,
+count(DISTINCT f.guest_key) FILTER (WHERE f.guest_key <> -1) AS guests
+```

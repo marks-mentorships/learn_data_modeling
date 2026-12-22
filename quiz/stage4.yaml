@@ -1,0 +1,113 @@
+topic: stage4
+questions:
+  - id: stage4_01
+    difficulty: easy
+    type: multiple_choice
+    prompt: "`bookings` has one row per booking. You join one of these tables to it. Which join can repeat booking rows?"
+    options:
+      a: "`guests`, one row per guest, on `guest_id`"
+      b: "`payments`, many per booking, on `booking_id`"
+      c: "`listings`, one row per listing, on `listing_id`"
+      d: "`dates`, one row per day, on the check-in date"
+    answer: b
+    explanation: |
+      A join repeats fact rows when the join column repeats in the table you join to. In option b, `booking_id` can appear many times. The other columns are unique in their tables.
+    related_item: fan_out
+
+  - id: stage4_02
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Booking 1 costs 100 and has two payments. Booking 2 costs 50 and has none. You inner join bookings to payments and run `sum(amount)` on the booking amount. What do you get?"
+    options:
+      a: "`200`"
+      b: "`150`"
+      c: "`250`"
+      d: "`100`"
+    answer: a
+    explanation: |
+      Booking 1 fills two rows, so 100 is added twice. Booking 2 has no payment, so the inner join drops it. The result is 200. The real total is 150.
+    related_item: fix_the_total
+
+  - id: stage4_03
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why is `sum(DISTINCT amount_vnd)` a wrong fix for fan-out?"
+    options:
+      a: "DuckDB does not allow `DISTINCT` inside `sum` at all"
+      b: "It adds the repeated rows twice instead of once"
+      c: "It returns the number of bookings, not their money"
+      d: "It adds equal amounts of different bookings once"
+    answer: d
+    explanation: |
+      `DISTINCT` looks at values, not at bookings. Two bookings of 3,000,000 count as one value, so money disappears.
+    related_item: fix_the_total
+
+  - id: stage4_04
+    difficulty: medium
+    type: multiple_choice
+    prompt: "A listing has 5 bookings and 3 tickets. You join both tables to the listing in one query. How many rows does this listing give before `GROUP BY`?"
+    options:
+      a: "5"
+      b: "8"
+      c: "15"
+      d: "30"
+    answer: c
+    explanation: |
+      Every booking meets every ticket of the listing: 5 x 3 = 15 rows.
+    related_item: two_facts
+
+  - id: stage4_05
+    difficulty: easy
+    type: multiple_choice
+    prompt: "A report needs revenue and ticket count per listing. Which plan gives correct numbers?"
+    options:
+      a: "Join both facts to the listing, then `sum` and `count`"
+      b: "Join both facts, then add `DISTINCT` to every aggregate"
+      c: "Group each fact by listing, then join the two results"
+      d: "Join bookings to tickets on listing, then group them"
+    answer: c
+    explanation: |
+      Aggregate first. After that each side has one row per listing, so the join cannot repeat anything.
+    related_item: two_facts
+
+  - id: stage4_06
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Stay A is 1 night for 300. Stay B is 3 nights for 300 in total. What is the price per night across both stays?"
+    options:
+      a: "`200`, the average of the two nightly rates"
+      b: "`300`, the total divided by the number of stays"
+      c: "`100`, the lowest of the two nightly rates"
+      d: "`150`, the total money divided by total nights"
+    answer: d
+    explanation: |
+      The money is 600 and the nights are 4, so the rate is 150. Averaging the rates 300 and 100 gives 200, which weighs the 1-night stay too much.
+    related_item: rate_per_night
+
+  - id: stage4_07
+    difficulty: medium
+    type: multiple_choice
+    prompt: "Why can you not add up monthly distinct guest counts to get the quarter?"
+    options:
+      a: "A guest who books in two months is counted twice"
+      b: "`count(DISTINCT ...)` cannot be grouped by a month"
+      c: "A quarter has more days than its three months"
+      d: "Guests with no booking are missing from each month"
+    answer: a
+    explanation: |
+      Each month counts its own different guests. The same guest can be in several months. Count again from the fact table for the quarter.
+    related_item: rate_per_night
+
+  - id: stage4_08
+    difficulty: easy
+    type: multiple_choice
+    prompt: "In DuckDB, what do `10 / 0` and `10 / nullif(0, 0)` return?"
+    options:
+      a: "An error, and then `NULL`"
+      b: "`inf`, and then `NULL`"
+      c: "`NULL`, and then `inf`"
+      d: "`0`, and then an error"
+    answer: b
+    explanation: |
+      Dividing by zero gives `inf` in DuckDB, with no error. `nullif(0, 0)` returns `NULL`, and dividing by `NULL` gives `NULL`.
+    related_item: rate_per_night
