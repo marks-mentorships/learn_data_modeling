@@ -1,11 +1,17 @@
 ## Hint 1
 
-The LEFT JOIN keeps all bookings, but gives NULL where there is no guest. Which function replaces NULL with another value?
+The `LEFT JOIN` keeps all bookings, but `guest_key` is NULL where there is no guest. Which function replaces NULL with another value? The two date keys are new columns.
 
 ## Hint 2
 
-`coalesce(g.guest_key, -1) AS guest_key` handles both the empty `user_id` and the deleted accounts. The date keys come from `strftime`.
+Wrap the key in `coalesce` with `-1` as the fallback. Make each date key with `strftime`, as in the tip: one from `b.created_at`, one from `b.check_in`.
 
 ## Hint 3
 
-Add `coalesce(g.guest_key, -1) AS guest_key`, `strftime(b.created_at, '%Y%m%d')::INTEGER AS booked_date_key` and `strftime(b.check_in, '%Y%m%d')::INTEGER AS check_in_date_key`.
+Replace the `g.guest_key` line with this line, and add the two date keys:
+
+```sql
+coalesce(g.guest_key, -1) AS guest_key,
+strftime(b.created_at, '%Y%m%d')::INTEGER AS booked_date_key,
+strftime(b.check_in, '%Y%m%d')::INTEGER   AS check_in_date_key,
+```

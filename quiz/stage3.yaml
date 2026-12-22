@@ -1,0 +1,98 @@
+topic: stage3
+questions:
+- id: stage3_01
+  difficulty: easy
+  type: multiple_choice
+  prompt: Which column is a surrogate key?
+  options:
+    a: '`users.id`, which the app assigns'
+    b: '`users.email`, typed in by the user'
+    c: '`dim_guest.guest_key`, made by your model'
+    d: '`bookings.user_id`, copied over from the app'
+  answer: c
+  explanation: A surrogate key is a number your model makes up. The other columns come from the source, so they are natural values.
+  related_item: surrogate_keys
+- id: stage3_02
+  difficulty: medium
+  type: multiple_choice
+  prompt: You want several rows for listing 8 in `dim_listing`, one per version. Why is `listing_id` not enough as the key?
+  options:
+    a: It repeats, so it no longer points at one row
+    b: It is a number, and a dimension key must be text
+    c: DuckDB cannot join on a column from the app
+    d: It changes each time the price of a listing changes
+  answer: a
+  explanation: With one row per version, `listing_id` is the same on several rows. A surrogate key gives each row its own number.
+  related_item: surrogate_keys
+- id: stage3_03
+  difficulty: easy
+  type: multiple_choice
+  prompt: What is the `dim_guest` row with `guest_key = -1` for?
+  options:
+    a: It stores the guests who never made a booking
+    b: It marks cancelled bookings so reports skip them
+    c: It gives facts with no matching guest a row to join
+    d: It counts how many guests are stored in the whole table
+  answer: c
+  explanation: A booking with no user, or with a deleted user, gets `guest_key = -1` and still finds a row.
+  related_item: dim_guest_keyed
+- id: stage3_04
+  difficulty: medium
+  type: multiple_choice
+  prompt: A fact has 10 rows and 2 of them have a NULL `guest_key`. The other 8 all match. How many rows does an inner join to `dim_guest` on `guest_key` return?
+  options:
+    a: 10, with NULL names on 2 rows
+    b: 12, with the 2 rows repeated
+    c: 0, because one NULL fails the join
+    d: 8, without the 2 NULL rows
+  answer: d
+  explanation: NULL is equal to nothing, so an inner join drops those 2 rows. Their amounts vanish from the total.
+  related_item: fct_guest_key
+- id: stage3_05
+  difficulty: medium
+  type: multiple_choice
+  prompt: Why does `dim_date` keep days on which nothing was booked?
+  options:
+    a: So a report can still show those days, with zero
+    b: So the date keys have no gaps to slow the joins down
+    c: So the fact table has one row for each day
+    d: So `generate_series` has an end date to stop at
+  answer: a
+  explanation: The dimension lists all days, whether or not something happened. A left join from it to the fact keeps the empty days.
+  related_item: date_dimension
+- id: stage3_06
+  difficulty: easy
+  type: multiple_choice
+  prompt: How many rows does `range(DATE '2020-01-01', DATE '2020-01-03', INTERVAL 1 DAY)` return?
+  options:
+    a: '3'
+    b: '1'
+    c: '4'
+    d: '2'
+  answer: d
+  explanation: '`range` leaves out its end, so you get January 1 and 2. `generate_series` includes the end and returns 3 rows.'
+  related_item: dim_date
+- id: stage3_07
+  difficulty: easy
+  type: multiple_choice
+  prompt: What does `isodow` return for Saturday and Sunday?
+  options:
+    a: 6 and 0
+    b: 6 and 7
+    c: 5 and 6
+    d: 7 and 1
+  answer: b
+  explanation: '`isodow` runs from Monday 1 to Sunday 7. `dayofweek` is the one that gives Sunday 0.'
+  related_item: dim_date
+- id: stage3_08
+  difficulty: medium
+  type: multiple_choice
+  prompt: '`dim_date` plays two roles in `fct_bookings`. What does that mean?'
+  options:
+    a: It is copied into two tables with different names
+    b: It is joined twice, once for each date key
+    c: It holds dates and also holds booking amounts
+    d: It has two rows for every day of the year
+  answer: b
+  explanation: 'One table is joined under two aliases: once on `booked_date_key` and once on `check_in_date_key`.'
+  related_item: role_playing_dates

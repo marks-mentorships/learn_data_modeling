@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The date dimension</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>The date dimension</h1>
+<p>A <strong>date dimension</strong> is a table with one row per day. Each row describes the day: year, quarter, month, month name, day name and a weekend flag.</p>
+<p>Later you can add things SQL cannot work out: public holidays, or the company&rsquo;s own fiscal year.</p>
+<h2>Why not use date functions in every query</h2>
+<ul>
+<li>Everyone gets the same definition of a weekend. It is written once.</li>
+<li>A day with no bookings still has a row. A report can show it with zero. In this course, 547 of the 731 days of 2019 and 2020 have no booking made on them.</li>
+</ul>
+<h2>The date key</h2>
+<p>The key of this dimension is a whole number such as <code>20200104</code>. It is easy to read and it sorts correctly. It is an exception to the rule that a surrogate key has no meaning.</p>
+<p><code>strftime(d, '%Y%m%d')::INTEGER</code> turns a date into that number.</p>
+<h2>Make the days</h2>
+<p><code>generate_series(start, end, step)</code> returns one row per step. It <strong>includes</strong> the end. <code>range(start, end, step)</code> leaves the end <strong>out</strong>. For January 2020:</p>
+<pre><code class="language-sql">SELECT count(*) AS range_days
+FROM range(DATE '2020-01-01', DATE '2020-01-31', INTERVAL 1 DAY);
+
+SELECT count(*) AS series_days
+FROM generate_series(DATE '2020-01-01', DATE '2020-01-31', INTERVAL 1 DAY);
+</code></pre>
+<pre><code>┌────────────┐
+│ range_days │
+│   int64    │
+├────────────┤
+│         30 │
+└────────────┘
+┌─────────────┐
+│ series_days │
+│    int64    │
+├─────────────┤
+│          31 │
+└─────────────┘
+</code></pre>
+<p>Both return TIMESTAMP values, so cast them with <code>::DATE</code>.</p>
+<h2>Which days are the weekend</h2>
+<p>DuckDB has two functions that number the days of a week, and they disagree about Sunday.</p>
+<pre><code class="language-sql">SELECT d::DATE AS full_date,
+       dayname(d) AS day_name,
+       isodow(d) AS isodow,
+       dayofweek(d) AS dayofweek,
+       isodow(d) IN (6, 7) AS is_weekend
+FROM generate_series(DATE '2020-01-03', DATE '2020-01-06', INTERVAL 1 DAY) AS t (d);
+</code></pre>
+<pre><code>┌────────────┬──────────┬────────┬───────────┬────────────┐
+│ full_date  │ day_name │ isodow │ dayofweek │ is_weekend │
+│    date    │ varchar  │ int64  │   int64   │  boolean   │
+├────────────┼──────────┼────────┼───────────┼────────────┤
+│ 2020-01-03 │ Friday   │      5 │         5 │ false      │
+│ 2020-01-04 │ Saturday │      6 │         6 │ true       │
+│ 2020-01-05 │ Sunday   │      7 │         0 │ true       │
+│ 2020-01-06 │ Monday   │      1 │         1 │ false      │
+└────────────┴──────────┴────────┴───────────┴────────────┘
+</code></pre>
+<p><code>isodow</code> runs from Monday 1 to Sunday 7. <code>dayofweek</code> runs from Sunday 0 to Saturday 6. Use <code>isodow(d) IN (6, 7)</code>.</p>
+<h2>One table, two roles</h2>
+<p>A booking has two dates: the day it was made and the check-in day. You do not build two date tables. You join <code>dim_date</code> twice and give each copy an alias. This is a <strong>role-playing dimension</strong>: one table, two roles.</p>
+<p><img alt="fct_bookings row 44 has booked_date_key 20200104 and check_in_date_key 20200114. Each has its own arrow into the one dim_date table: the first finds a Saturday, the second a Tuesday." src="../../images/stage3/date_dimension/01_two_roles.png" /></p>
+<pre><code class="language-sql">SELECT f.booking_id,
+       booked.full_date   AS booked_on,
+       booked.day_name    AS booked_day,
+       check_in.full_date AS check_in_on,
+       check_in.day_name  AS check_in_day
+FROM fct_bookings f
+JOIN dim_date AS booked   ON booked.date_key = f.booked_date_key
+JOIN dim_date AS check_in ON check_in.date_key = f.check_in_date_key
+WHERE f.booking_id = 44;
+</code></pre>
+<pre><code>┌────────────┬────────────┬────────────┬─────────────┬──────────────┐
+│ booking_id │ booked_on  │ booked_day │ check_in_on │ check_in_day │
+│   int32    │    date    │  varchar   │    date     │   varchar    │
+├────────────┼────────────┼────────────┼─────────────┼──────────────┤
+│         44 │ 2020-01-04 │ Saturday   │ 2020-01-14  │ Tuesday      │
+└────────────┴────────────┴────────────┴─────────────┴──────────────┘
+</code></pre>
+<p>Notice that the same booking is a weekend booking and a weekday stay. Which answer you get depends on the key you join on.</p>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Using <code>range</code> for the days.</strong> The last day is missing.</li>
+<li><strong>Using <code>dayofweek</code> with <code>IN (6, 7)</code>.</strong> Sunday is 0 there, so Sundays are not marked.</li>
+<li><strong>Joining <code>dim_date</code> once when the question has two dates.</strong> Both columns then describe the same day.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>
