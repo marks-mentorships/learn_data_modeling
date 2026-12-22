@@ -1,0 +1,98 @@
+topic: stage9
+questions:
+- id: stage9_01
+  difficulty: easy
+  type: multiple_choice
+  prompt: "What is one big table, compared with a star?"
+  options:
+    a: "The fact table with its dimension columns already joined"
+    b: "All the app tables stacked on top of each other with `UNION ALL`"
+    c: "A dimension that holds every measure of every fact"
+    d: "A fact table with more rows than the source"
+  answer: a
+  explanation: "One big table keeps the grain of its fact and adds the dimension columns, so the reader writes no joins."
+  related_item: one_big_table
+- id: stage9_02
+  difficulty: easy
+  type: multiple_choice
+  prompt: "In which case is one big table a good choice?"
+  options:
+    a: "Five facts with different grains must share one table"
+    b: "One team needs a bookings export, rebuilt from the star every night"
+    c: "Each team wants to keep its own definition of revenue in its own copy"
+    d: "Guest details are corrected by hand in the table"
+  answer: b
+  explanation: "One fact, one audience and a rebuild from the star: the logic stays in one place."
+  related_item: one_big_table
+- id: stage9_03
+  difficulty: medium
+  type: multiple_choice
+  prompt: "`obt_bookings` has one row per booking. Which question can it **not** answer?"
+  options:
+    a: "Which city has the most booking revenue?"
+    b: "How many bookings came from guests in Singapore?"
+    c: "Which listings were never booked?"
+    d: "How many nights were booked on each platform?"
+  answer: c
+  explanation: "A listing with no booking has no row in the table. Start from the listing dimension for that question."
+  related_item: obt_blind_spot
+- id: stage9_04
+  difficulty: medium
+  type: multiple_choice
+  prompt: "Why should one big table be built from the star, not straight from the app tables?"
+  options:
+    a: "A view cannot read more than one app table"
+    b: "DuckDB cannot join app tables into a wide table"
+    c: "A star makes the big table hold fewer columns"
+    d: "Each definition is written once, there"
+  answer: d
+  explanation: "The star holds the logic. Every big table built on it gets the same answer."
+  related_item: one_big_table
+- id: stage9_05
+  difficulty: easy
+  type: multiple_choice
+  prompt: "What is the order of the four design steps?"
+  options:
+    a: "Grain, process, measures, dimensions"
+    b: "Process, grain, dimensions, measures"
+    c: "Process, measures, grain, dimensions"
+    d: "Dimensions, process, grain, measures"
+  answer: b
+  explanation: "Pick the process, declare the grain, choose the dimensions, then the measures."
+  related_item: design_process
+- id: stage9_06
+  difficulty: medium
+  type: multiple_choice
+  prompt: "Booking 2 has a deposit and a balance payment. What is the right grain for `fct_payments`?"
+  options:
+    a: "One row per booking"
+    b: "One row per guest per month"
+    c: "One row per payment"
+    d: "One row per kind of payment"
+  answer: c
+  explanation: "The process is a guest paying, and each payment has its own date and kind. Booking 2 gets two rows."
+  related_item: design_process
+- id: stage9_07
+  difficulty: medium
+  type: multiple_choice
+  prompt: "Your new fact table has a unique grain. Which further checks matter most?"
+  options:
+    a: "Keys find their dimensions, and count and total match the source"
+    b: "The table is sorted by date, and the columns are in alphabetical order"
+    c: "The query runs without an error, and finishes in under a second"
+    d: "The table has more columns than the source, and no column names repeat"
+  answer: a
+  explanation: "A unique grain can still hide lost rows and keys that point nowhere. Check the keys and reconcile with the source."
+  related_item: fct_reviews
+- id: stage9_08
+  difficulty: medium
+  type: multiple_choice
+  prompt: "A review belongs to a booking. Where should `fct_reviews` get its `guest_key` and `listing_key`?"
+  options:
+    a: "From the listing version that was current on the day of the review"
+    b: "From new numbers made with `row_number()` inside `fct_reviews`"
+    c: "From the current row of each dimension"
+    d: "From `fct_bookings`, joined on `booking_id`"
+  answer: d
+  explanation: "`fct_bookings` already holds the guest and the listing version that was booked."
+  related_item: fct_reviews

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Design a model in four steps</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:860px;margin:48px auto;padding:0 24px;color:#1a1a1a;line-height:1.6}
+h1,h2,h3{margin-top:2em}code{background:#f0f0f0;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#f0f0f0;padding:16px;border-radius:6px;overflow-x:auto}pre code{background:none;padding:0}
+img{max-width:100%;border-radius:6px;margin:16px auto;display:block}
+blockquote{border-left:4px solid #ccc;margin:0;padding:4px 16px;color:#555}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}th{background:#f0f0f0}</style>
+</head>
+<body>
+<h1>Design a model in four steps</h1>
+<p>Someone asks for numbers. Before you write SQL, answer four questions.</p>
+<h2>Four steps, in this order</h2>
+<p>This is Kimball&rsquo;s order.</p>
+<ol>
+<li><strong>Pick the process.</strong> Which event in the business do you measure?</li>
+<li><strong>Declare the grain.</strong> What does one row stand for?</li>
+<li><strong>Choose the dimensions.</strong> By what will people filter and group?</li>
+<li><strong>Choose the measures.</strong> Which numbers are true at that grain?</li>
+</ol>
+<p>The order matters. You cannot choose dimensions or measures until you know what one row is.</p>
+<p><img alt="Four boxes in a row: process, grain, dimensions, measures. Under them the answers for payments: a guest pays; one row per payment; date, guest, listing version, kind; amount_vnd." src="../../images/stage9/design_process/01_four_steps.png" /></p>
+<h2>A worked example: payments</h2>
+<p>The request: &ldquo;How much money came in each month, and from whom?&rdquo;</p>
+<ol>
+<li>Process: a guest pays.</li>
+<li>Grain: one row per payment. <code>app.payments</code> has 563 rows.</li>
+<li>Dimensions: the date paid, the guest, the listing version, and the kind of payment. The kinds are <code>full</code>, <code>deposit</code>, <code>balance</code> and <code>refund</code>.</li>
+<li>Measure: <code>amount_vnd</code>. Refunds are negative, so a sum gives the money kept.</li>
+</ol>
+<p>Write the answers at the top of <code>fct_payments.sql</code> before any query:</p>
+<pre><code class="language-sql">-- fct_payments
+-- process:    a guest pays
+-- grain:      one row per payment
+-- dimensions: paid date, guest, listing version, kind of payment
+-- measure:    amount_vnd (refunds are negative)
+</code></pre>
+<h2>Reuse before you build</h2>
+<p>Ask which dimensions exist already. You have <code>dim_date</code>, <code>dim_guest</code> and <code>dim_listing_history</code>.</p>
+<p>A payment belongs to a booking. <code>fct_bookings</code> already holds the guest key and listing key of every booking. Take the keys from there. Do not look them up a second time.</p>
+<h2>The checks to write every time</h2>
+<p>These are the checks this course ran on your tables. Here they run on <code>fct_bookings</code>, which has one row per booking.</p>
+<p><strong>The grain is unique.</strong> No rows back means it holds.</p>
+<pre><code class="language-sql">SELECT booking_id, count(*) AS row_count
+FROM fct_bookings
+GROUP BY booking_id
+HAVING count(*) &gt; 1;
+</code></pre>
+<pre><code>┌────────────┬───────────┐
+│ booking_id │ row_count │
+│   int32    │   int64   │
+└────────────┴───────────┘
+          0 rows        
+</code></pre>
+<p><strong>Every key finds its dimension.</strong> The four counts must be equal.</p>
+<pre><code class="language-sql">SELECT count(*) AS fact_rows,
+       count(g.guest_key) AS guest_found,
+       count(l.listing_key) AS listing_found,
+       count(d.date_key) AS date_found
+FROM fct_bookings f
+LEFT JOIN dim_guest g ON g.guest_key = f.guest_key
+LEFT JOIN dim_listing_history l ON l.listing_key = f.listing_key
+LEFT JOIN dim_date d ON d.date_key = f.booked_date_key;
+</code></pre>
+<pre><code>┌───────────┬─────────────┬───────────────┬────────────┐
+│ fact_rows │ guest_found │ listing_found │ date_found │
+│   int64   │    int64    │     int64     │   int64    │
+├───────────┼─────────────┼───────────────┼────────────┤
+│       400 │         400 │           400 │        400 │
+└───────────┴─────────────┴───────────────┴────────────┘
+</code></pre>
+<p><strong>The row count and total match the source.</strong></p>
+<pre><code class="language-sql">SELECT (SELECT count(*) FROM app.bookings) AS app_rows,
+       (SELECT sum(amount_vnd) FROM app.bookings) AS app_total,
+       count(*) AS fact_rows,
+       sum(amount_vnd) AS fact_total
+FROM fct_bookings;
+</code></pre>
+<pre><code>┌──────────┬────────────┬───────────┬────────────┐
+│ app_rows │ app_total  │ fact_rows │ fact_total │
+│  int64   │   int128   │   int64   │   int128   │
+├──────────┼────────────┼───────────┼────────────┤
+│      400 │ 1306100000 │       400 │ 1306100000 │
+└──────────┴────────────┴───────────┴────────────┘
+</code></pre>
+<h2>Where the checks go in real work</h2>
+<p>In a team, checks run automatically after each build. The tool dbt has tests named <code>unique</code>, <code>not_null</code> and <code>relationships</code> for this. <code>unique</code> covers the grain. <code>not_null</code> and <code>relationships</code> cover the keys. A count and total check is a query you write yourself.</p>
+<h2>What comes next</h2>
+<p>You can now design and build a star. <a href="https://github.com/marks-mentorships/learn_snowflake">learn_snowflake</a> is a good next course: the same ideas on a cloud warehouse. After the tool courses comes the capstone, where you build a whole pipeline.</p>
+<p>For a portfolio, model a dataset you care about. Publish it with:</p>
+<ul>
+<li>the four answers for each fact table</li>
+<li>the bus matrix</li>
+<li>the SQL, plus the checks and their results</li>
+<li>one report that answers a real question</li>
+</ul>
+<h2>Common mistakes</h2>
+<ul>
+<li><strong>Starting with the source tables.</strong> Start with the process and the question.</li>
+<li><strong>Picking measures before the grain.</strong> A number can be right at one grain and copied at another.</li>
+<li><strong>Building a new dimension that exists already.</strong> Two versions of one dimension give two answers.</li>
+<li><strong>Skipping the total check.</strong> A join can lose rows without any error.</li>
+</ul>
+<p>Press <code>n</code> to move on.</p>
+</body>
+</html>
