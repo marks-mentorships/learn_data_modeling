@@ -44,7 +44,7 @@ Installed and imported in clean environments on 2026-12-22 (macOS arm64) with uv
 | `pyyaml` | `>=6.0` | Reads `curriculum.yaml` |
 | `pytest` | `>=8.0` (tested with 9.2.0) | Tests |
 | `markdown` | `>=3.0` | `build_lessons.py` |
-| `learn-engine` | git tag `v0.1.1` | CLI, quiz, `BaseVerifier` |
+| `learn-engine` | git tag `v0.1.2` | CLI, quiz, `BaseVerifier` |
 
 `requires-python = ">=3.11"`. `duckdb` 2.0.1 needs 3.11, and so does `contextlib.chdir` in the verifier. Keep both DuckDB pins equal: the database file that `play.py` writes is opened by the shell.
 

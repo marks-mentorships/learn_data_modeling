@@ -188,7 +188,7 @@ When you press `v`, the course:
 
 So a mistake in Stage 2 cannot break Stage 5. Nothing you do in the shell can break a check. The check only reads your `.sql` file, so save the file before you press `v`.
 
-When all checks pass, press `n`. Only then does `modeling-learn list` show the exercise as Done.
+When all checks pass, `modeling-learn list` shows the exercise as Done. Press `n` to move on.
 
 ## Two DuckDB shortcuts
 

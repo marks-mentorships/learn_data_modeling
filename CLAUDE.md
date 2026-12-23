@@ -4,7 +4,7 @@ An interactive terminal course for Kimball-style dimensional modeling (`modeling
 
 Learners know `SELECT`, `JOIN`, `GROUP BY`, CTEs and basic window functions. Do not teach those again. Do remind them in one line where a lesson uses `lead`, `FILTER`, `unnest` or `EXISTS`.
 
-The course runs on the shared engine, [learn_engine](https://github.com/marks-mentorships/learn_engine) v0.1.1. This repo holds the content, `verifier/`, `play.py` and a short `cli/main.py`. Words are defined in [GLOSSARY.md](GLOSSARY.md).
+The course runs on the shared engine, [learn_engine](https://github.com/marks-mentorships/learn_engine) v0.1.2. This repo holds the content, `verifier/`, `play.py` and a short `cli/main.py`. Words are defined in [GLOSSARY.md](GLOSSARY.md).
 
 `SPEC.md` is the design record: every item with its outline or scaffold, solution, wrong answers and hints. When you change an exercise, change `SPEC.md` too.
 
