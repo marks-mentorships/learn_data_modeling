@@ -1,3 +1,7 @@
+@AGENTS.md
+
+Everything below is the authoring guide: it applies only when a maintainer asks you to change the course itself, not when you help a learner.
+
 # learn_data_modeling: authoring guide
 
 An interactive terminal course for Kimball-style dimensional modeling (`modeling-learn`). Learners write plain SQL files. A verifier runs each file in DuckDB 2.0.1 and checks the tables it builds. Everything is offline.
