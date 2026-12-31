@@ -91,6 +91,21 @@ This opens a DuckDB shell with the tables that the exercise starts from. Type `.
 | `r` | Start over from the first item |
 | `q` | Quit |
 
+## Study with an AI tutor
+
+If you use an AI coding agent (Claude Code, Codex, Copilot, Cursor or Gemini CLI), the course has a tutor for it. Open the agent in the course folder and type:
+
+```
+tutor me
+```
+
+- The tutor asks a few questions to see what you already know. Then it teaches with one question at a time.
+- Say `I'm stuck` when an exercise does not pass. The tutor checks your file with the course's own check and helps you find the mistake. It does not hand you the solution.
+- Say `resume` next time. The tutor keeps your skill map in `tutor-state.md`, a private file that git ignores.
+- Say `just tell me` if you want the answer to one question anyway.
+
+You do not need an agent for the course. Everything works without one.
+
 ## Curriculum
 
 10 stages, 56 items: 20 lessons and 36 exercises. Each stage ends with a short quiz.
